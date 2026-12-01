@@ -1,0 +1,27 @@
+# issue/* PR 이 dev 에 병합되면 본문의 "Closes #N" 이슈를 닫는다.
+# GitHub 기본 동작은 기본 브랜치(main) 병합에서만 이슈를 닫기 때문이다.
+# 이슈가 닫히면 프로젝트 보드의 "Item closed" 워크플로가 Done 으로 옮긴다.
+name: Close linked issues
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [dev]
+
+permissions:
+  issues: write
+
+jobs:
+  close:
+    if: github.event.pull_request.merged
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          BODY: ${{ github.event.pull_request.body }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          for n in $(grep -oiE '(close[sd]?|fix(e[sd])?|resolve[sd]?) #[0-9]+' <<<"$BODY" | grep -oE '[0-9]+' | sort -u); do
+            gh issue close "$n" -R "$REPO" -c "PR #$PR 이 dev 에 병합됨"
+          done

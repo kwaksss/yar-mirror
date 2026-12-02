@@ -35,6 +35,11 @@ export type KakaoMapViewProps = {
    * offsetY 만큼 화면 가운데보다 위에 둔다.
    */
   focusRequest?: MapFocusRequest | null;
+  /**
+   * 지도에 그릴 경로선 좌표(순서대로). null/생략, 또는 유효한 점이 2개 미만이면 경로선을 지운다.
+   * 좌표가 바뀌어 새로 그릴 때마다 경로 전체가 보이게 지도 범위를 맞춘다.
+   */
+  route?: readonly LatLng[] | null;
   /** Coordinate to reverse-geocode through the already-loaded Kakao JS SDK. */
   geocodeRequest?: ReverseGeocodeRequest | null;
   onGeocodeResult?: (result: ReverseGeocodeResult) => void;

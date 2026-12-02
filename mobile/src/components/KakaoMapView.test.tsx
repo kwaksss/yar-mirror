@@ -323,6 +323,59 @@ describe('KakaoMapView marker injection', () => {
     ]);
   });
 
+  describe('route line', () => {
+    const center = { latitude: 37.5665, longitude: 126.978 };
+    const route = [
+      { latitude: 37.5445, longitude: 127.0557 },
+      { latitude: 37.545, longitude: 127.056 },
+      { latitude: 37.546, longitude: 127.0575 },
+    ];
+    const routeJson = '[[37.5445,127.0557],[37.545,127.056],[37.546,127.0575]]';
+    const routeScripts = () => injectedScripts().filter((s) => s.includes('setRoute'));
+
+    it('replays the route after recentring once the map is ready', async () => {
+      await render(<KakaoMapView center={center} route={route} />);
+      expect(routeScripts()).toHaveLength(0);
+
+      await post({ type: 'ready' });
+
+      const scripts = injectedScripts();
+      const centerIndex = scripts.findIndex((s) => s.includes('setCenter'));
+      const routeIndex = scripts.findIndex((s) => s.includes(`setRoute(${routeJson})`));
+      expect(routeIndex).toBeGreaterThan(centerIndex);
+    });
+
+    it('draws a route passed after ready and clears it when the prop is removed', async () => {
+      const { rerender } = await render(<KakaoMapView center={center} />);
+      await post({ type: 'ready' });
+      mockInjectJavaScript.mockClear();
+
+      await rerender(<KakaoMapView center={center} route={route} />);
+      expect(routeScripts()).toEqual([expect.stringContaining(`setRoute(${routeJson})`)]);
+
+      mockInjectJavaScript.mockClear();
+      await rerender(<KakaoMapView center={center} />);
+      expect(routeScripts()).toEqual([expect.stringContaining('setRoute(null)')]);
+    });
+
+    it('does not redraw (and refit the map) for a new array with the same coordinates', async () => {
+      const { rerender } = await render(<KakaoMapView center={center} route={route} />);
+      await post({ type: 'ready' });
+      mockInjectJavaScript.mockClear();
+
+      await rerender(<KakaoMapView center={center} route={route.map((p) => ({ ...p }))} />);
+
+      expect(routeScripts()).toHaveLength(0);
+    });
+
+    it('treats a route with fewer than two points as no route', async () => {
+      await render(<KakaoMapView center={center} route={[route[0]]} />);
+      await post({ type: 'ready' });
+
+      expect(routeScripts()).toEqual([expect.stringContaining('setRoute(null)')]);
+    });
+  });
+
   it('reports the start of a user drag', async () => {
     const onUserDrag = jest.fn();
     await render(

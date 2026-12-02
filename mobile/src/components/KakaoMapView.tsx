@@ -7,6 +7,7 @@ import type { PlaceSearchRequest } from '../hooks/usePlaceSearch';
 import type { ReverseGeocodeRequest } from '../hooks/useReverseGeocode';
 import type { LatLng } from '../types/geo';
 import { buildKakaoMapHtml } from './kakaoMapHtml';
+import { toRoutePayload } from './routePayload';
 import type {
   KakaoMapMessage,
   KakaoMapViewProps,
@@ -33,6 +34,10 @@ const setMyLocationScript = (position: LatLng | null) =>
     ? `window.MirrorSpot && window.MirrorSpot.setMyLocation(${position.latitude}, ${position.longitude}); true;`
     : `window.MirrorSpot && window.MirrorSpot.setMyLocation(null, null); true;`;
 
+// payload 는 toRoutePayload 가 만든 JSON 배열 문자열이다. null 이면 경로선을 지운다.
+const setRouteScript = (payload: string | null) =>
+  `window.MirrorSpot && window.MirrorSpot.setRoute(${payload ?? 'null'}); true;`;
+
 const focusScript = (request: MapFocusRequest) =>
   `window.MirrorSpot && window.MirrorSpot.focusOn(${request.latitude}, ${request.longitude}, ${request.offsetY}); true;`;
 
@@ -53,6 +58,7 @@ export function KakaoMapView({
   myLocation = null,
   onUserDrag,
   selectedPosition = null,
+  route = null,
   focusRequest = null,
   geocodeRequest = null,
   onGeocodeResult,
@@ -117,6 +123,14 @@ export function KakaoMapView({
     webViewRef.current?.injectJavaScript(setSelectedScript(next));
   }, [selectedLat, selectedLng]);
 
+  const routePayload = useMemo(() => toRoutePayload(route), [route]);
+  const routeRef = useRef<string | null>(routePayload);
+  useEffect(() => {
+    routeRef.current = routePayload;
+    if (!readyRef.current) return;
+    webViewRef.current?.injectJavaScript(setRouteScript(routePayload));
+  }, [routePayload]);
+
   useEffect(() => {
     centerRef.current = center;
     if (!readyRef.current) return;
@@ -170,6 +184,8 @@ export function KakaoMapView({
           webViewRef.current?.injectJavaScript(setMarkersScript(markersRef.current));
           webViewRef.current?.injectJavaScript(setSelectedScript(selectedRef.current));
           webViewRef.current?.injectJavaScript(setMyLocationScript(myLocationRef.current));
+          // 경로 범위 맞추기는 setCenter 다음이어야 덮어쓰이지 않는다.
+          webViewRef.current?.injectJavaScript(setRouteScript(routeRef.current));
           if (geocodeRef.current) {
             webViewRef.current?.injectJavaScript(reverseGeocodeScript(geocodeRef.current));
           }

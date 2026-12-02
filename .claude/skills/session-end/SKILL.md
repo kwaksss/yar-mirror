@@ -21,6 +21,32 @@ description: 관제 세션 또는 개발 세션을 끝낸다. 무엇을 바꿨�
    - 이슈에 `needs-human-review` 라벨이 있거나 구조 변경(DB 스키마, API 계약, 인증, `deploy/`, CI, 의존성)이 있으면 병합하지 않는다. "개발자 확인 필요"로 보고한다.
    - 그 밖에는 `gh pr merge <PR> --auto --squash` 로 CI 통과 후 자동 병합을 건다. 실패하면 이유를 보고하고 넘어간다.
 6. 병합되면 `close-linked-issues` 워크플로가 이슈를 닫는다. 보드는 Done 으로 간다.
+7. 브랜치와 worktree 를 정리한다. 아래 "정리" 절을 따른다.
+
+### 정리
+
+PR 이 병합된 뒤에만 정리한다.
+병합 전에 원격 브랜치를 지우면 PR 이 닫힌다.
+
+1. `gh pr view <PR> --json state,mergedAt` 로 병합을 확인한다.
+   - 병합 전이면 정리하지 않는다. 정리할 대상을 보고에 적는다.
+2. 브랜치 내용이 dev 에 있는지 확인한다.
+   - `git fetch origin` 후 `git diff --stat origin/dev <브랜치>` 결과가 비어야 한다.
+   - 비어 있지 않으면 정리하지 않는다. 개발자에게 알린다.
+3. 지울 대상을 채팅에 적고 승인을 받는다. AskUserQuestion 은 쓰지 않는다.
+   - 원격 브랜치 `origin/issue/<번호>-*`. 이미 없으면 그렇다고 적는다.
+   - 로컬 브랜치 `issue/<번호>-*`
+   - worktree 생성 때 생긴 `worktree-*` 브랜치
+   - worktree 폴더. 안의 `node_modules`, `.env` 복사본도 지워진다고 적는다.
+4. 승인을 받으면 아래 순서로 지운다.
+   1. `git push origin --delete <브랜치>` 를 실행한다.
+   2. `git branch -D worktree-<이름>` 을 실행한다.
+   3. `ExitWorktree` 를 `action: remove` 로 실행한다.
+   4. 메인 체크아웃에서 `git branch -D <브랜치>` 를 실행한다.
+5. 로컬 브랜치는 squash 병합이라 `-d` 가 거부한다. 2번 확인 후 `-D` 를 쓴다.
+6. 빈 worktree 폴더가 남을 수 있다.
+   - 세션 프로세스가 폴더를 잡고 있어서다.
+   - 세션을 닫은 뒤 개발자가 지우라고 보고한다.
 
 종료 절 양식:
 
@@ -55,4 +81,5 @@ description: 관제 세션 또는 개발 세션을 끝낸다. 무엇을 바꿨�
 개발자에게 3~6줄로 알린다.
 - 바꾼 것과 결정
 - PR 링크와 병합 방식
+- 정리한 브랜치·worktree, 또는 남은 정리 대상
 - 개발자가 할 일 (병합 확인, 확인 필요 항목)

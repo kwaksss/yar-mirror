@@ -67,6 +67,7 @@ export function buildKakaoMapHtml({ jsKey, center, level }: KakaoMapHtmlOptions)
         var geocoder = null;
         var places = null;
         var myLocation = null;
+        var routeLine = null;
 
         var emitIdle = function () {
           var c = map.getCenter();
@@ -146,6 +147,25 @@ export function buildKakaoMapHtml({ jsKey, center, level }: KakaoMapHtmlOptions)
               myLocation.setPosition(position);
               myLocation.setMap(map);
             }
+          },
+          // 도보 경로선. points 는 [[lat, lng], ...] 이고 null 이면 지운다.
+          // 새로 그릴 때 경로 전체가 보이게 지도 범위를 맞춘다(가장자리 여백 48px).
+          setRoute: function (points) {
+            if (routeLine) routeLine.setMap(null);
+            routeLine = null;
+            if (!points || points.length < 2) return;
+            var path = points.map(function (p) { return new kakao.maps.LatLng(p[0], p[1]); });
+            routeLine = new kakao.maps.Polyline({
+              map: map,
+              path: path,
+              strokeWeight: 6,
+              strokeColor: '#2F80ED',
+              strokeOpacity: 0.9,
+              strokeStyle: 'solid'
+            });
+            var bounds = new kakao.maps.LatLngBounds();
+            path.forEach(function (latLng) { bounds.extend(latLng); });
+            map.setBounds(bounds, 48, 48, 48, 48);
           },
           // 좌표를 화면 가운데보다 offsetY(px)만큼 위에 오도록 부드럽게 옮긴다.
           // 아래쪽을 가리는 미리보기 시트 위, 보이는 영역의 가운데에 마커를 두기 위해서다.

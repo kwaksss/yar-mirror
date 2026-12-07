@@ -139,3 +139,24 @@ describe('SpotDetailScreen address', () => {
     expect(screen.getByTestId('spot-address')).toHaveTextContent('주소 정보 없음');
   });
 });
+
+describe('SpotDetailScreen walking guide', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockFetchSpotDetail.mockResolvedValue(detail);
+  });
+
+  it('starts walking guidance on the map from the walk button', async () => {
+    const popTo = jest.fn();
+    await render(
+      <SpotDetailScreen
+        route={{ key: 'SpotDetail', name: 'SpotDetail', params: { spotId: 42 } } as never}
+        navigation={{ popTo } as never}
+      />,
+    );
+
+    await fireEvent.press(await screen.findByTestId('walk-to-spot-button'));
+
+    expect(popTo).toHaveBeenCalledWith('Map', { walkTo: { spotId: 42 } });
+  });
+});

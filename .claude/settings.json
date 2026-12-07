@@ -1,0 +1,21 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Read|Edit|Write|NotebookEdit|Grep|Glob|Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/block-env.cjs\"",
+            "timeout": 10,
+            "statusMessage": ".env 접근 검사 중..."
+          }
+        ]
+      }
+    ]
+  },
+  "enabledPlugins": {
+    "taste-skill@taste-skill": true,
+    "ponytail@ponytail": true
+  }
+}

@@ -56,6 +56,10 @@ app:
   spot:
     default-radius-meters: ${SPOT_DEFAULT_RADIUS:2000}
     max-radius-meters: ${SPOT_MAX_RADIUS:20000}
+  tmap:
+    # 비어 있으면 기동 시 WARN 로그를 남기고 도보 경로 API 는 502 를 돌려준다.
+    app-key: ${TMAP_APP_KEY:}
+    base-url: ${TMAP_BASE_URL:https://apis.openapi.sk.com}
 
 ---
 spring:

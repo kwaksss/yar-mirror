@@ -4,12 +4,14 @@ import { DEFAULT_MAP_LEVEL } from '../config/constants';
 import { getAppExtra } from '../config/env';
 import type { LatLng } from '../types/geo';
 import { buildKakaoMapHtml } from './kakaoMapHtml';
+import { toRoutePayload } from './routePayload';
 import { reverseGeocodeOnWeb, searchPlacesOnWeb } from './kakaoWebGeocoder';
 import type {
   KakaoMapMessage,
   KakaoMapViewProps,
   MapFocusRequest,
   MarkerPayload,
+  RoutePadding,
 } from './kakaoMapTypes';
 
 export type { KakaoMapMessage, KakaoMapViewProps } from './kakaoMapTypes';
@@ -20,6 +22,7 @@ type MirrorSpotApi = {
   setCenter: (latitude: number, longitude: number) => void;
   setSelected: (latitude: number | null, longitude: number | null) => void;
   setMyLocation: (latitude: number | null, longitude: number | null) => void;
+  setRoute: (points: [number, number][] | null, padding?: RoutePadding) => void;
   focusOn: (latitude: number, longitude: number, offsetY: number) => void;
 };
 
@@ -45,6 +48,8 @@ export function KakaoMapView({
   myLocation = null,
   onUserDrag,
   selectedPosition = null,
+  route = null,
+  routePadding,
   focusRequest = null,
   geocodeRequest = null,
   onGeocodeResult,
@@ -113,9 +118,31 @@ export function KakaoMapView({
     getApi()?.setSelected(next?.latitude ?? null, next?.longitude ?? null);
   }, [selectedLat, selectedLng, getApi]);
 
+  // 네이티브와 같은 문자열 키로 비교해, 좌표가 같으면 다시 그리지 않는다.
+  const routePayload = useMemo(() => toRoutePayload(route), [route]);
+  const routeRef = useRef<string | null>(routePayload);
+  // 여백만 바뀌어서는 다시 그리지 않는다. 다음에 그릴 때 최신 값을 쓴다.
+  const routePaddingRef = useRef(routePadding);
+  routePaddingRef.current = routePadding;
+  const applyRoute = useCallback(
+    (payload: string | null) => {
+      getApi()?.setRoute(
+        payload ? (JSON.parse(payload) as [number, number][]) : null,
+        routePaddingRef.current,
+      );
+    },
+    [getApi],
+  );
+  useEffect(() => {
+    routeRef.current = routePayload;
+    if (!readyRef.current) return;
+    applyRoute(routePayload);
+  }, [routePayload, applyRoute]);
+
   useEffect(() => {
     centerRef.current = center;
-    if (!readyRef.current) return;
+    // 경로를 보여 주는 동안 위치가 갱신돼도 경로 범위를 덮지 않는다.
+    if (!readyRef.current || routeRef.current) return;
     getApi()?.setCenter(center.latitude, center.longitude);
   }, [center, getApi]);
 
@@ -184,6 +211,8 @@ export function KakaoMapView({
             myLocationRef.current?.latitude ?? null,
             myLocationRef.current?.longitude ?? null,
           );
+          // 경로 범위 맞추기는 setCenter 다음이어야 덮어쓰이지 않는다.
+          applyRoute(routeRef.current);
           // setCenter 다음에 적용해야 중심을 덮어쓰지 않는다.
           const pendingFocus = pendingFocusRef.current;
           if (pendingFocus) {
@@ -220,7 +249,7 @@ export function KakaoMapView({
           break;
       }
     },
-    [getApi, onRegionChange, onMarkerPress, onMapPress, onUserDrag, onGeocodeResult],
+    [getApi, applyRoute, onRegionChange, onMarkerPress, onMapPress, onUserDrag, onGeocodeResult],
   );
 
   useEffect(() => {

@@ -2,6 +2,7 @@ package com.yarmirror.backend.common;
 
 import com.yarmirror.backend.auth.InvalidTokenException;
 import com.yarmirror.backend.auth.OAuthAuthenticationException;
+import com.yarmirror.backend.route.RouteProviderException;
 import com.yarmirror.backend.spot.UploadNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -51,6 +52,16 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(UploadNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleUploadNotFound(UploadNotFoundException e) {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(new ErrorResponse("UPLOAD_NOT_FOUND", e.getMessage()));
+    }
+
+    @ExceptionHandler(RouteProviderException.class)
+    public ResponseEntity<ErrorResponse> handleRouteProvider(RouteProviderException e) {
+        log.warn("route provider failure", e);
+        if (e.getCause() instanceof HttpStatusCodeException hsce) {
+            log.warn("route provider failure detail: status={} body={}", hsce.getStatusCode(), hsce.getResponseBodyAsString());
+        }
+        return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+                .body(new ErrorResponse("ROUTE_PROVIDER_FAILED", "walking route is unavailable"));
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

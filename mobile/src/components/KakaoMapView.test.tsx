@@ -368,6 +368,31 @@ describe('KakaoMapView marker injection', () => {
       expect(routeScripts()).toHaveLength(0);
     });
 
+    it('fits the route with the given top and bottom padding', async () => {
+      await render(
+        <KakaoMapView center={center} route={route} routePadding={{ top: 160, bottom: 200 }} />,
+      );
+      await post({ type: 'ready' });
+
+      expect(routeScripts()).toEqual([
+        expect.stringContaining(`setRoute(${routeJson}, {"top":160,"bottom":200})`),
+      ]);
+    });
+
+    it('keeps the fitted route when the center changes, and recentres once it is cleared', async () => {
+      const { rerender } = await render(<KakaoMapView center={center} route={route} />);
+      await post({ type: 'ready' });
+      mockInjectJavaScript.mockClear();
+
+      const moved = { latitude: 37.55, longitude: 127 };
+      await rerender(<KakaoMapView center={moved} route={route} />);
+      expect(injectedScripts().some((s) => s.includes('setCenter'))).toBe(false);
+
+      await rerender(<KakaoMapView center={moved} />);
+      await rerender(<KakaoMapView center={{ ...center }} />);
+      expect(injectedScripts().some((s) => s.includes('setCenter'))).toBe(true);
+    });
+
     it('treats a route with fewer than two points as no route', async () => {
       await render(<KakaoMapView center={center} route={[route[0]]} />);
       await post({ type: 'ready' });

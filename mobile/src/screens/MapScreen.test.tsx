@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { MapScreen } from './MapScreen';
 import { resetSpots } from '../spots/spotsStore';
 import type { Spot } from '../types/spot';
@@ -11,6 +11,13 @@ jest.mock('../api/spots', () => ({
   fetchNearbySpots: (...args: unknown[]) => mockFetchNearbySpots(...args),
 }));
 
+const mockFetchWalkingRoute = jest.fn();
+jest.mock('../api/routes', () => ({
+  fetchWalkingRoute: (...args: unknown[]) => mockFetchWalkingRoute(...args),
+}));
+
+let mockPermission: 'checking' | 'granted' | 'denied' = 'granted';
+
 // 실시간 내 위치. 테스트에서 바꾼 뒤 다시 렌더링하면 위치가 갱신된 것처럼 보인다.
 let mockMyPosition: { latitude: number; longitude: number } | null = null;
 
@@ -18,7 +25,7 @@ jest.mock('../hooks/useCurrentLocation', () => ({
   useCurrentLocation: () => ({
     center: { latitude: 37.5665, longitude: 126.978 },
     usingFallback: false,
-    permission: 'granted',
+    permission: mockPermission,
     requestPermission: jest.fn(),
     myPosition: mockMyPosition,
   }),
@@ -271,5 +278,160 @@ describe('MapScreen my location', () => {
     await post({ type: 'markerPress', spotId: 42 });
 
     expect(screen.queryByTestId('my-location-button')).toBeNull();
+  });
+});
+
+describe('MapScreen walking guide', () => {
+  const walkingRoute = {
+    distanceMeters: 320,
+    durationSeconds: 290,
+    coordinates: [
+      { latitude: 37.55, longitude: 126.91 },
+      { latitude: 37.5445, longitude: 127.0557 },
+    ],
+  };
+
+  const scripts = () => mockInjectJavaScript.mock.calls.map((call) => String(call[0]));
+
+  // 스팟 상세의 "걸어서 가기"가 navigate('Map', { walkTo }) 로 돌아온 것처럼 다시 렌더링한다.
+  // 같은 params 객체로 다시 렌더링하면 안내를 새로 시작하지 않는다(실제 내비게이션과 같다).
+  const walkParams = { walkTo: { spotId: 42 } };
+  const startGuide = (rerender: (element: React.ReactElement) => unknown) =>
+    rerender(
+      <MapScreen
+        navigation={navigation as never}
+        route={{ key: 'Map', name: 'Map', params: walkParams } as never}
+      />,
+    );
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    resetSpots();
+    mockFetchNearbySpots.mockResolvedValue([spot]);
+    mockMyPosition = { latitude: 37.55, longitude: 126.91 };
+    mockPermission = 'granted';
+  });
+
+  afterAll(() => {
+    mockMyPosition = null;
+    mockPermission = 'granted';
+  });
+
+  it('draws the route from my position with distance and time, and clears it on stop', async () => {
+    mockFetchWalkingRoute.mockResolvedValue(walkingRoute);
+    const { rerender } = await renderScreen();
+    await post({ type: 'ready' });
+    mockInjectJavaScript.mockClear();
+
+    await startGuide(rerender);
+
+    expect(mockFetchWalkingRoute).toHaveBeenCalledWith({ latitude: 37.55, longitude: 126.91 }, 42);
+    await waitFor(() =>
+      expect(screen.getByTestId('walking-guide-status')).toHaveTextContent('도보 320m · 약 5분'),
+    );
+    const drawn = scripts().find((s) => s.includes('setRoute([['));
+    expect(drawn).toContain('setRoute([[37.55,126.91],[37.5445,127.0557]], {"top":');
+    expect(screen.queryByTestId('add-spot-button')).toBeNull();
+
+    mockInjectJavaScript.mockClear();
+    await fireEvent.press(screen.getByTestId('walking-guide-stop'));
+
+    expect(scripts()).toEqual(
+      expect.arrayContaining([expect.stringContaining('setRoute(null')]),
+    );
+    expect(screen.queryByTestId('walking-guide-panel')).toBeNull();
+    expect(screen.getByTestId('add-spot-button')).toBeTruthy();
+  });
+
+  it('starts guidance when the map is opened with walkTo', async () => {
+    mockFetchWalkingRoute.mockResolvedValue(walkingRoute);
+    await render(
+      <MapScreen
+        navigation={navigation as never}
+        route={{ key: 'Map', name: 'Map', params: walkParams } as never}
+      />,
+    );
+
+    await waitFor(() =>
+      expect(screen.getByTestId('walking-guide-status')).toHaveTextContent('도보 320m · 약 5분'),
+    );
+    expect(mockFetchWalkingRoute).toHaveBeenCalledWith({ latitude: 37.55, longitude: 126.91 }, 42);
+  });
+
+  it('ignores a route that arrives after the guide was stopped', async () => {
+    let resolveRoute: (value: typeof walkingRoute) => void = () => undefined;
+    mockFetchWalkingRoute.mockReturnValue(
+      new Promise((resolve) => {
+        resolveRoute = resolve;
+      }),
+    );
+    const { rerender } = await renderScreen();
+    await post({ type: 'ready' });
+    await startGuide(rerender);
+    await fireEvent.press(screen.getByTestId('walking-guide-stop'));
+    mockInjectJavaScript.mockClear();
+
+    await act(async () => resolveRoute(walkingRoute));
+
+    expect(scripts().some((s) => s.includes('setRoute([['))).toBe(false);
+    expect(screen.queryByTestId('walking-guide-panel')).toBeNull();
+  });
+
+  it('still asks for the route when permission reads denied but my position is known', async () => {
+    // 첫 위치 확인이 시간 초과되면 denied 가 되지만, 위치 구독은 위치를 받을 수 있다.
+    mockFetchWalkingRoute.mockResolvedValue(walkingRoute);
+    mockPermission = 'denied';
+    const { rerender } = await renderScreen();
+
+    await startGuide(rerender);
+
+    expect(mockFetchWalkingRoute).toHaveBeenCalledTimes(1);
+    await waitFor(() =>
+      expect(screen.getByTestId('walking-guide-status')).toHaveTextContent('도보 320m · 약 5분'),
+    );
+  });
+
+  it('waits for my position before asking for the route', async () => {
+    mockFetchWalkingRoute.mockResolvedValue(walkingRoute);
+    mockMyPosition = null;
+    const { rerender } = await renderScreen();
+
+    await startGuide(rerender);
+    expect(mockFetchWalkingRoute).not.toHaveBeenCalled();
+    expect(screen.getByTestId('walking-guide-status')).toHaveTextContent('경로를 찾는 중...');
+
+    mockMyPosition = { latitude: 37.551, longitude: 126.911 };
+    await startGuide(rerender);
+
+    expect(mockFetchWalkingRoute).toHaveBeenCalledTimes(1);
+    expect(mockFetchWalkingRoute).toHaveBeenCalledWith({ latitude: 37.551, longitude: 126.911 }, 42);
+  });
+
+  it('explains that location permission is needed when it was denied', async () => {
+    mockPermission = 'denied';
+    mockMyPosition = null;
+    const { rerender } = await renderScreen();
+
+    await startGuide(rerender);
+
+    expect(mockFetchWalkingRoute).not.toHaveBeenCalled();
+    expect(screen.getByTestId('walking-guide-status')).toHaveTextContent(
+      '위치 권한이 있어야 길 안내를 시작할 수 있어요.',
+    );
+  });
+
+  it('explains when the route cannot be found', async () => {
+    mockFetchWalkingRoute.mockRejectedValue(new Error('502'));
+    const { rerender } = await renderScreen();
+
+    await startGuide(rerender);
+
+    await waitFor(() =>
+      expect(screen.getByTestId('walking-guide-status')).toHaveTextContent(
+        '경로를 찾지 못했어요. 잠시 후 다시 시도해 주세요.',
+      ),
+    );
+    await fireEvent.press(screen.getByTestId('walking-guide-stop'));
+    expect(screen.queryByTestId('walking-guide-panel')).toBeNull();
   });
 });

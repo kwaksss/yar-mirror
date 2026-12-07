@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { fetchWalkingRoute, type WalkingRoute } from '../api/routes';
 import { fetchNearbySpots } from '../api/spots';
 import { KakaoMapView } from '../components/KakaoMapView';
 import type { MapFocusRequest } from '../components/kakaoMapTypes';
@@ -22,6 +23,24 @@ import { formatDistance, haversineMeters } from '../utils/distance';
 
 /** 화면 위쪽에 떠 있는 제목 바가 차지하는 높이(여백 12 + 바 52). */
 const TITLE_BAR_OFFSET = 64;
+
+/** 아래쪽 도보 안내 패널의 높이(위아래 여백 포함, 한 줄 기준). */
+const GUIDE_PANEL_HEIGHT = 72;
+
+const GUIDE_PERMISSION_ERROR = '위치 권한이 있어야 길 안내를 시작할 수 있어요.';
+const GUIDE_FETCH_ERROR = '경로를 찾지 못했어요. 잠시 후 다시 시도해 주세요.';
+
+/** 도보 안내 하나. route 와 error 가 둘 다 null 이면 경로를 찾는 중이다. */
+type WalkingGuide = {
+  id: number;
+  spotId: number;
+  route: WalkingRoute | null;
+  error: string | null;
+};
+
+function formatDuration(seconds: number): string {
+  return `약 ${Math.max(1, Math.round(seconds / 60))}분`;
+}
 
 export function MapScreen({ navigation, route }: RootScreenProps<'Map'>) {
   const { center, usingFallback, permission, requestPermission, myPosition } = useCurrentLocation({
@@ -160,6 +179,57 @@ export function MapScreen({ navigation, route }: RootScreenProps<'Map'>) {
     if (focusParam) moveTo(focusParam);
   }, [focusParam, moveTo]);
 
+  // 스팟 상세의 "걸어서 가기"로 오면 도보 안내를 시작한다. 매번 새 객체로 오므로 같은 스팟도 다시 시작한다.
+  const [guide, setGuide] = useState<WalkingGuide | null>(null);
+  const guideIdRef = useRef(0);
+  const walkParam = route.params?.walkTo;
+  useEffect(() => {
+    if (!walkParam) return;
+    guideIdRef.current += 1;
+    setGuide({ id: guideIdRef.current, spotId: walkParam.spotId, route: null, error: null });
+    setSelected(null);
+    setFollowing(false);
+  }, [walkParam]);
+
+  // 출발지는 실시간 내 위치다. 위치를 아직 못 받았으면 받을 때까지 기다린다.
+  const myPositionRef = useRef(myPosition);
+  myPositionRef.current = myPosition;
+  const hasMyPosition = myPosition !== null;
+  const guideId = guide?.id;
+  const pendingSpotId = guide && !guide.route && !guide.error ? guide.spotId : null;
+  useEffect(() => {
+    if (pendingSpotId === null) return;
+    const origin = myPositionRef.current;
+    if (!origin) {
+      // 첫 위치 확인이 시간 초과여도 denied 가 되므로, 위치가 없을 때만 권한 문제로 본다.
+      if (permission === 'denied') {
+        setGuide((current) => current && { ...current, error: GUIDE_PERMISSION_ERROR });
+      }
+      return;
+    }
+
+    let cancelled = false;
+    fetchWalkingRoute(origin, pendingSpotId).then(
+      (result) => {
+        if (!cancelled) setGuide((current) => current && { ...current, route: result });
+      },
+      () => {
+        if (!cancelled) setGuide((current) => current && { ...current, error: GUIDE_FETCH_ERROR });
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [guideId, pendingSpotId, permission, hasMyPosition]);
+
+  const stopGuide = useCallback(() => setGuide(null), []);
+
+  let guideText: string | null = null;
+  if (guide?.error) guideText = guide.error;
+  else if (guide?.route)
+    guideText = `도보 ${formatDistance(guide.route.distanceMeters)} · ${formatDuration(guide.route.durationSeconds)}`;
+  else if (guide) guideText = '경로를 찾는 중...';
+
   const placeSearch = usePlaceSearch();
 
   const closeSheet = useCallback(() => setSelected(null), []);
@@ -215,6 +285,12 @@ export function MapScreen({ navigation, route }: RootScreenProps<'Map'>) {
         myLocation={myPosition}
         onUserDrag={stopFollowing}
         focusRequest={focusRequest}
+        route={guide?.route?.coordinates ?? null}
+        // 위쪽 검색창과 아래쪽 안내 패널에 경로가 가리지 않게 한다.
+        routePadding={{
+          top: insets.top + TITLE_BAR_OFFSET + space.xl,
+          bottom: insets.bottom + space.xl + GUIDE_PANEL_HEIGHT + space.xl,
+        }}
         geocodeRequest={geocode.request}
         onGeocodeResult={geocode.handleResult}
         placeSearchRequest={placeSearch.request}
@@ -261,6 +337,23 @@ export function MapScreen({ navigation, route }: RootScreenProps<'Map'>) {
           onClose={closeSheet}
           bottomInset={insets.bottom}
         />
+      ) : guide ? (
+        <View
+          testID="walking-guide-panel"
+          style={[styles.guidePanel, floating, { bottom: insets.bottom + space.xl }]}
+        >
+          <Text testID="walking-guide-status" style={[type.label, styles.guideText]}>
+            {guideText}
+          </Text>
+          <Pressable
+            testID="walking-guide-stop"
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.guideStop, pressed && styles.pressed]}
+            onPress={stopGuide}
+          >
+            <Text style={styles.bannerButtonText}>안내 종료</Text>
+          </Pressable>
+        </View>
       ) : (
         <>
           <Pressable
@@ -365,5 +458,25 @@ const styles = StyleSheet.create({
     height: 52,
   },
   fabText: { ...type.label, color: colors.paper },
+  guidePanel: {
+    position: 'absolute',
+    left: space.lg,
+    right: space.lg,
+    minHeight: GUIDE_PANEL_HEIGHT,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    backgroundColor: colors.paper,
+    borderRadius: radius.lg,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.md,
+  },
+  guideText: { flex: 1 },
+  guideStop: {
+    backgroundColor: colors.accentSoft,
+    borderRadius: radius.pill,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.sm,
+  },
   pressed: { opacity: 0.75 },
 });

@@ -13,6 +13,7 @@ import type {
   KakaoMapViewProps,
   MapFocusRequest,
   MarkerPayload,
+  RoutePadding,
 } from './kakaoMapTypes';
 
 // 웹 빌드는 KakaoMapView.web.tsx 를 쓰므로, 타입은 두 구현이 공유하는 파일에서 가져와 다시 내보낸다.
@@ -35,8 +36,8 @@ const setMyLocationScript = (position: LatLng | null) =>
     : `window.MirrorSpot && window.MirrorSpot.setMyLocation(null, null); true;`;
 
 // payload 는 toRoutePayload 가 만든 JSON 배열 문자열이다. null 이면 경로선을 지운다.
-const setRouteScript = (payload: string | null) =>
-  `window.MirrorSpot && window.MirrorSpot.setRoute(${payload ?? 'null'}); true;`;
+const setRouteScript = (payload: string | null, padding: RoutePadding | undefined) =>
+  `window.MirrorSpot && window.MirrorSpot.setRoute(${payload ?? 'null'}${padding ? `, ${JSON.stringify(padding)}` : ''}); true;`;
 
 const focusScript = (request: MapFocusRequest) =>
   `window.MirrorSpot && window.MirrorSpot.focusOn(${request.latitude}, ${request.longitude}, ${request.offsetY}); true;`;
@@ -59,6 +60,7 @@ export function KakaoMapView({
   onUserDrag,
   selectedPosition = null,
   route = null,
+  routePadding,
   focusRequest = null,
   geocodeRequest = null,
   onGeocodeResult,
@@ -125,15 +127,19 @@ export function KakaoMapView({
 
   const routePayload = useMemo(() => toRoutePayload(route), [route]);
   const routeRef = useRef<string | null>(routePayload);
+  // 여백만 바뀌어서는 다시 그리지 않는다. 다음에 그릴 때 최신 값을 쓴다.
+  const routePaddingRef = useRef(routePadding);
+  routePaddingRef.current = routePadding;
   useEffect(() => {
     routeRef.current = routePayload;
     if (!readyRef.current) return;
-    webViewRef.current?.injectJavaScript(setRouteScript(routePayload));
+    webViewRef.current?.injectJavaScript(setRouteScript(routePayload, routePaddingRef.current));
   }, [routePayload]);
 
   useEffect(() => {
     centerRef.current = center;
-    if (!readyRef.current) return;
+    // 경로를 보여 주는 동안 위치가 갱신돼도 경로 범위를 덮지 않는다.
+    if (!readyRef.current || routeRef.current) return;
     webViewRef.current?.injectJavaScript(setCenterScript(center));
   }, [center]);
 
@@ -185,7 +191,9 @@ export function KakaoMapView({
           webViewRef.current?.injectJavaScript(setSelectedScript(selectedRef.current));
           webViewRef.current?.injectJavaScript(setMyLocationScript(myLocationRef.current));
           // 경로 범위 맞추기는 setCenter 다음이어야 덮어쓰이지 않는다.
-          webViewRef.current?.injectJavaScript(setRouteScript(routeRef.current));
+          webViewRef.current?.injectJavaScript(
+            setRouteScript(routeRef.current, routePaddingRef.current),
+          );
           if (geocodeRef.current) {
             webViewRef.current?.injectJavaScript(reverseGeocodeScript(geocodeRef.current));
           }

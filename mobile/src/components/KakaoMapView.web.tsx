@@ -11,6 +11,7 @@ import type {
   KakaoMapViewProps,
   MapFocusRequest,
   MarkerPayload,
+  RoutePadding,
 } from './kakaoMapTypes';
 
 export type { KakaoMapMessage, KakaoMapViewProps } from './kakaoMapTypes';
@@ -21,7 +22,7 @@ type MirrorSpotApi = {
   setCenter: (latitude: number, longitude: number) => void;
   setSelected: (latitude: number | null, longitude: number | null) => void;
   setMyLocation: (latitude: number | null, longitude: number | null) => void;
-  setRoute: (points: [number, number][] | null) => void;
+  setRoute: (points: [number, number][] | null, padding?: RoutePadding) => void;
   focusOn: (latitude: number, longitude: number, offsetY: number) => void;
 };
 
@@ -48,6 +49,7 @@ export function KakaoMapView({
   onUserDrag,
   selectedPosition = null,
   route = null,
+  routePadding,
   focusRequest = null,
   geocodeRequest = null,
   onGeocodeResult,
@@ -119,9 +121,15 @@ export function KakaoMapView({
   // 네이티브와 같은 문자열 키로 비교해, 좌표가 같으면 다시 그리지 않는다.
   const routePayload = useMemo(() => toRoutePayload(route), [route]);
   const routeRef = useRef<string | null>(routePayload);
+  // 여백만 바뀌어서는 다시 그리지 않는다. 다음에 그릴 때 최신 값을 쓴다.
+  const routePaddingRef = useRef(routePadding);
+  routePaddingRef.current = routePadding;
   const applyRoute = useCallback(
     (payload: string | null) => {
-      getApi()?.setRoute(payload ? (JSON.parse(payload) as [number, number][]) : null);
+      getApi()?.setRoute(
+        payload ? (JSON.parse(payload) as [number, number][]) : null,
+        routePaddingRef.current,
+      );
     },
     [getApi],
   );
@@ -133,7 +141,8 @@ export function KakaoMapView({
 
   useEffect(() => {
     centerRef.current = center;
-    if (!readyRef.current) return;
+    // 경로를 보여 주는 동안 위치가 갱신돼도 경로 범위를 덮지 않는다.
+    if (!readyRef.current || routeRef.current) return;
     getApi()?.setCenter(center.latitude, center.longitude);
   }, [center, getApi]);
 

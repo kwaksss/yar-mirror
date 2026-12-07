@@ -58,7 +58,7 @@ describe('buildKakaoMapHtml', () => {
   });
 
   it('draws a route polyline, fits the map to it, and clears it on null', () => {
-    expect(html).toContain('setRoute: function (points)');
+    expect(html).toContain('setRoute: function (points, padding)');
     expect(html).toContain('new kakao.maps.Polyline');
     expect(html).toContain('routeLine.setMap(null)');
     expect(html).toContain('bounds.extend(latLng)');

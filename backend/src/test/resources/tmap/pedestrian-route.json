@@ -1,0 +1,120 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          126.97790164204018,
+          37.566157493237746
+        ]
+      },
+      "properties": {
+        "totalDistance": 553,
+        "totalTime": 516,
+        "index": 0,
+        "pointIndex": 0,
+        "facilityType": "11",
+        "turnType": 200,
+        "pointType": "SP"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            126.97790164204018,
+            37.566157493237746
+          ],
+          [
+            126.97759333688305,
+            37.56615471025223
+          ],
+          [
+            126.97737113491135,
+            37.56615470626619
+          ]
+        ]
+      },
+      "properties": {
+        "index": 1,
+        "lineIndex": 0,
+        "distance": 47,
+        "time": 38,
+        "roadType": 23,
+        "categoryRoadType": 0,
+        "facilityType": "11"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          126.97737113491135,
+          37.56615470626619
+        ]
+      },
+      "properties": {
+        "index": 2,
+        "pointIndex": 1,
+        "facilityType": "11",
+        "turnType": 13,
+        "pointType": "GP"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            126.97737113491135,
+            37.56615470626619
+          ],
+          [
+            126.97737112924987,
+            37.566354683012555
+          ],
+          [
+            126.97736001136667,
+            37.56662965083942
+          ],
+          [
+            126.97736000460418,
+            37.566868511952975
+          ]
+        ]
+      },
+      "properties": {
+        "index": 3,
+        "lineIndex": 1,
+        "distance": 79,
+        "time": 87,
+        "roadType": 23,
+        "categoryRoadType": 0,
+        "facilityType": "11"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          126.97736000460418,
+          37.566868511952975
+        ]
+      },
+      "properties": {
+        "index": 4,
+        "pointIndex": 2,
+        "facilityType": "15",
+        "turnType": 212,
+        "pointType": "GP"
+      }
+    }
+  ]
+}

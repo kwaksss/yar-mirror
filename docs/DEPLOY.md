@@ -314,6 +314,32 @@ CI/CD      : GitHub Actions → GHCR → SSH 로 deploy.sh 실행
 - [ ] 카카오 개발자 콘솔: 웹 도메인, 앱 플랫폼(번들 ID / 키 해시) 등록
 - [ ] 웹 토큰 저장(localStorage, XSS 노출) 재검토 — `todo-0922.md` 항목
 
+### 6.3 백엔드: 도보 경로 API (TMAP)
+상태: 서버 키 등록 전 (#8)
+
+`GET /routes/walking?fromLat=&fromLng=&spotId=` 가 TMAP 보행자 경로 API 를 대신 호출한다.
+앱 키는 서버 env `TMAP_APP_KEY` 에만 둔다. 클라이언트에는 내려가지 않는다.
+
+- 키가 비어 있어도 서버는 기동한다.
+  - 기동 로그에 `TMAP_APP_KEY 가 비어 있다` WARN 이 남는다.
+  - 경로 API 는 502(`ROUTE_PROVIDER_FAILED`)를 돌려준다.
+- TMAP 오류 응답과 타임아웃(연결 3초, 읽기 5초)도 502 다.
+
+서버에 키를 넣는 절차:
+1. `main` 배포 전에 서버에 접속한다: `ssh -i ~/.ssh/yar-mirror-deploy <SSH_USER>@43.200.25.166`
+2. `/opt/yar-mirror/.env` 끝에 `TMAP_APP_KEY=<앱 키>` 한 줄을 추가한다.
+   - 따옴표, 공백, 인라인 주석을 넣지 않는다.
+   - 키 값은 TMAP 개발자 콘솔에서 확인한다. 문서에 적지 않는다.
+3. 권한이 600 인지 확인한다: `stat -c %a /opt/yar-mirror/.env`
+4. 이미 배포된 뒤에 키를 넣었다면 app 을 다시 만든다: `cd /opt/yar-mirror && docker compose up -d --force-recreate app`
+   - `restart` 로는 바뀐 `.env` 를 다시 읽지 않는다.
+5. 기동 로그에 WARN 이 없는지 확인한다: `docker compose logs app | grep TMAP_APP_KEY`
+6. 로그인 토큰으로 경로를 호출해 200 과 `coordinates` 를 확인한다.
+
+남은 일:
+- [ ] 서버 `.env` 에 `TMAP_APP_KEY` 추가
+- [ ] `main` 배포 뒤 운영 서버에서 `GET /routes/walking` 호출 확인
+
 ## 7. 운영
 
 - **백업**

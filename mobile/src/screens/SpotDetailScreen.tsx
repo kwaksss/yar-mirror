@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { fetchSpotDetail } from '../api/spots';
 import { KakaoMapView } from '../components/KakaoMapView';
 import { PinDot } from '../components/ui/Icons';
@@ -144,6 +144,16 @@ export function SpotDetailScreen({ navigation, route }: RootScreenProps<'SpotDet
               </Text>
             </View>
 
+            <Pressable
+              testID="walk-to-spot-button"
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.walkButton, pressed && styles.pressed]}
+              // navigate 는 아래에 있는 지도 위에 지도를 하나 더 쌓는다. popTo 로 그 지도로 돌아간다.
+              onPress={() => navigation.popTo('Map', { walkTo: { spotId: spot.id } })}
+            >
+              <Text style={styles.walkButtonText}>걸어서 가기</Text>
+            </Pressable>
+
             {spot.description ? (
               <Text style={[type.body, styles.description]}>{spot.description}</Text>
             ) : null}
@@ -203,6 +213,16 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   distanceText: { ...type.caption, fontWeight: '700', color: colors.accent },
+  walkButton: {
+    marginTop: space.xs,
+    height: 52,
+    borderRadius: radius.pill,
+    backgroundColor: colors.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  walkButtonText: { ...type.label, color: colors.paper },
+  pressed: { opacity: 0.75 },
   description: {
     marginTop: space.sm,
     paddingTop: space.lg,

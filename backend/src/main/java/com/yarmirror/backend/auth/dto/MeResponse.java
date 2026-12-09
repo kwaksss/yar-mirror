@@ -1,6 +1,6 @@
 package com.yarmirror.backend.auth.dto;
 
-import com.yarmirror.backend.domain.User;
+import com.yarmirror.backend.user.entity.User;
 
 public record MeResponse(Long id, String nickname, String provider) {
 

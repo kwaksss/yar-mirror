@@ -1,6 +1,5 @@
 package com.yarmirror.backend.auth.dto;
 
-import com.yarmirror.backend.auth.OAuthLoginCommand;
 /**
  * 클라이언트가 /auth/login/{provider} 로그인 API로 보내는 요청 데이터를 받고,
  * 유효성 검사한 뒤 서비스 계층에서 사용할 OAuthLoginCommand로 변환하는 DTO

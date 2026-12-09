@@ -1,6 +1,6 @@
 package com.yarmirror.backend.spot.dto;
 
-import com.yarmirror.backend.domain.PhotoUploadStatus;
+import com.yarmirror.backend.spot.enums.PhotoUploadStatus;
 
 public record SpotSummaryResponse(
         Long id,

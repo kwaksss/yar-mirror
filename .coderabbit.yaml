@@ -1,4 +1,244 @@
+# https://docs.coderabbit.ai/
+# 기준: sb10-moduply-team6 의 .coderabbit.yaml. 도메인 규칙은 yar-mirror 기준으로 바꿨다.
+
+language: ko-KR # 리뷰 언어를 한국어로 사용
+early_access: false # 실험 기능 사용 안함
+
+chat:
+  auto_reply: true # PR 코멘트에서 @coderabbitai 를 언급하면 자동 응답
+
 reviews:
+  changed_files_summary: true # 변경된 파일 요약 추가
+  sequence_diagrams: true # 복잡한 흐름을 시퀀스 다이어그램으로 설명
+  collapse_walkthrough: true # walkthrough 섹션을 접은 상태로 둠
+
+  profile: assertive # 리뷰 강도. chill(기본값), assertive
+  request_changes_workflow: false # Request changes 를 걸지 않음. AI 는 보조 리뷰어
+  high_level_summary: true # 리뷰 상단에 PR 전체 요약
+  poem: false # 재미 요소 넣지 않음
+  review_status: true # 리뷰 진행 상태를 PR 에 표시
+  review_details: false # 요약 코멘트의 Review details 섹션 숨김
   auto_review:
-    base_branches:
+    enabled: true # 자동 리뷰 켬
+    drafts: false # Draft PR 은 자동 리뷰하지 않음
+    base_branches: # 정규식. dev(기본 브랜치)와 main 대상 PR 을 리뷰
       - "^dev$"
+      - "^main$"
+
+  path_instructions:
+    # 1) 모든 파일에 적용되는 전역 컨텍스트
+    - path: "**/*"
+      instructions: |
+        프로젝트: 거울샷 스팟 공유 지도 앱 (yar-mirror)
+        구성: Spring Boot REST API 서버(backend/) + React Native(Expo) 클라이언트(mobile/) 모노레포
+        모바일 앱과 웹앱은 같은 mobile/ 코드로 빌드한다.
+
+        핵심 도메인 규칙 (위반 시 반드시 지적):
+
+        [인증]
+        - 카카오/구글 소셜 로그인 후 서버가 JWT(access + refresh)를 발급
+        - 클라이언트는 Authorization: Bearer 헤더로 API 호출
+        - 서버는 STATELESS 세션. 서버 세션에 상태를 두지 않음
+        - refresh 토큰은 해시로 저장하고, 갱신 시 기존 토큰을 revoke 하는 회전 방식
+        - 토큰이 없거나 만료되면 401 + 에러 JSON. 클라이언트는 /auth/refresh 로 갱신 후 재요청
+        - 인증 불필요 경로: POST /auth/login/{provider}, POST /auth/refresh
+
+        [스팟]
+        - 스팟 등록: POST /spots → presigned URL 발급 → 클라이언트가 저장소에 직접 업로드 → POST /spots/{id}/confirm-upload
+        - 서버는 사진 파일을 직접 받지 않음
+        - 사진 상태는 PENDING, CONFIRMED 두 가지
+        - CONFIRMED 전 스팟은 조회 결과에 나오면 안 됨
+        - confirm-upload 는 등록자 본인만 가능 (아니면 403)
+        - 주변 조회 반경은 최대 반경(SPOT_MAX_RADIUS)을 넘지 않음
+        - 위치는 PostGIS geography(Point, 4326). 위도 -90~90, 경도 -180~180
+
+        [도보 경로]
+        - TMAP 보행자 경로 API 는 서버가 대신 호출 (GET /routes/walking)
+        - TMAP 키가 없거나 외부 호출 실패 시 502
+
+        [사진 저장소]
+        - STORAGE_TYPE=local(서버 디스크) 또는 s3(Cloudflare R2)
+        - /local-storage/** 는 local 일 때만 열림
+        - 업로드 로직 변경 시 local, s3 어댑터 양쪽 반영 여부 확인
+
+        [계약]
+        - 응답 JSON 은 모바일과의 계약. 응답 DTO 변경 시 *ContractTest 와 mobile/src/api/ 반영 여부 확인
+        - 에러 응답 형식은 ErrorResponse(code, message)로 통일
+
+        [DB]
+        - 스키마 변경은 Flyway 마이그레이션으로만. JPA 는 ddl-auto: validate
+        - 엔티티 변경 시 db/migration 에 새 버전 파일이 있는지 확인
+
+        [비밀값]
+        - DB 접속정보, JWT 서명 키, OAuth/TMAP/R2 키는 환경 변수로 주입
+        - .env 파일 커밋 금지. 키 하드코딩 금지
+
+    # 2) REST 컨트롤러
+    - path: "backend/src/main/java/**/controller/**/*.java"
+      instructions: |
+        - 모든 입력 DTO 는 @Valid + Bean Validation 으로 검증
+        - 인증이 필요한 엔드포인트가 SecurityConfig 공개 경로에 잘못 들어가지 않았는지 확인
+        - 응답은 항상 DTO 로 변환. 엔티티 직접 노출 금지
+        - HTTP 상태 코드가 기존 규칙과 일치하는지 확인
+          (입력 검증 실패 400, 인증 실패 401, 권한 없음 403, 리소스 없음 404, 업로드 미확인/제약 위반 409, 외부 API 실패 502)
+        - 비즈니스 로직은 컨트롤러에 두지 말고 서비스로 위임
+        - 응답 DTO 를 바꾸면 해당 *ContractTest 갱신 여부 확인
+
+    # 3) 서비스
+    - path: "backend/src/main/java/**/service/**/*.java"
+      instructions: |
+        - 변경 메서드는 @Transactional, 조회 전용은 readOnly = true
+        - 도메인 규칙 위반 시 의미 있는 커스텀 예외 throw
+        - 등록자 본인 확인 등 권한 검증 누락 여부 확인
+        - JWT 발급/검증/만료, refresh 토큰 revoke 처리 적절성 확인
+        - 외부 API(TMAP, 카카오/구글 OAuth) 호출을 트랜잭션 안에서 하지 않는지 확인
+        - 외부 API 호출 시 타임아웃, 예외 매핑 적절성 확인
+        - 조회 반경, 좌표 범위 같은 입력 상한 처리 확인
+        - N+1 쿼리 점검
+
+    # 4) Repository
+    - path: "backend/src/main/java/**/repository/**/*.java"
+      instructions: |
+        - 스팟 조회 쿼리에 photo_upload_status = 'CONFIRMED' 조건이 빠지지 않았는지 확인
+        - 거리/반경 조회는 GIST 인덱스를 타는 PostGIS 함수(ST_DWithin 등) 사용 여부 확인
+        - geography 와 geometry 혼용으로 거리 단위(m)가 틀어지지 않는지 확인
+        - native query 의 파라미터 바인딩 사용 여부 확인 (문자열 결합 금지)
+
+    # 5) 엔티티
+    - path: "backend/src/main/java/**/entity/**/*.java"
+      instructions: |
+        - 엔티티 변경 시 Flyway 마이그레이션과 컬럼명, 타입, 길이, NULL 여부 일치 확인
+        - createdAt 자동 관리 확인
+        - refresh 토큰은 원문이 아닌 해시만 저장
+        - 연관관계 기본 LAZY
+
+    # 6) DTO
+    - path: "backend/src/main/java/**/dto/**/*.java"
+      instructions: |
+        - Request DTO 는 Bean Validation 으로 제약 표현
+          - 필수 필드: @NotNull / @NotBlank
+          - 길이: DB 컬럼 길이와 일치하는 @Size (스팟명 100, 설명 500 등)
+          - 좌표: 위도 -90~90, 경도 -180~180 범위 검증
+        - Response DTO 에 토큰 해시, provider_id 등 내부 식별값 노출 금지
+        - 필드 이름이나 타입 변경은 모바일 계약 변경이므로 mobile/src/types, mobile/src/api 반영 확인
+
+    # 7) 예외 처리
+    - path: "backend/src/main/java/**/{exception,error}/**/*.java"
+      instructions: |
+        - 도메인 의미를 담은 커스텀 예외 사용 (RuntimeException 직접 throw 지양)
+        - 새 예외는 GlobalExceptionHandler 에 상태 코드와 code 문자열을 매핑
+        - 응답은 ErrorResponse(code, message) 형식 유지
+        - 응답 바디에 스택 트레이스, 내부 구현, SQL 노출 금지
+
+    # 8) 보안 / 인증
+    - path: "backend/src/main/java/**/auth/**/*.java"
+      instructions: |
+        - JWT 서명 키 하드코딩 금지. 설정(JwtProperties)으로 주입
+        - JwtAuthenticationFilter 에서 토큰 타입(access/refresh) 구분 확인
+        - refresh 토큰 재사용, revoke 된 토큰 사용 시 401 처리 확인
+        - OAuth provider 응답 값 검증 (provider_id 누락 등)
+        - 비밀번호, 토큰, 개인정보는 로그로 남기지 않을 것
+
+    # 9) 사진 저장소
+    - path: "backend/src/main/java/**/storage/**/*.java"
+      instructions: |
+        - local, s3 어댑터가 ObjectStoragePort 계약을 똑같이 지키는지 확인
+        - presigned URL 유효 시간, 업로드 허용 Content-Type 제한 확인
+        - object key 에 사용자 입력이 그대로 들어가 경로 조작이 생기지 않는지 확인
+        - local 전용 컨트롤러가 STORAGE_TYPE=local 일 때만 열리는지 확인
+
+    # 10) 외부 API 클라이언트
+    - path: "backend/src/main/java/**/{client,oauth}/**/*.java"
+      instructions: |
+        - TMAP 보행자 경로 API, 카카오/구글 OAuth 용도
+        - API 키 하드코딩 금지. 설정 주입
+        - 타임아웃 설정과 실패 시 예외 매핑 확인 (TMAP 실패는 502)
+        - 외부 응답 필드 누락, 형식 변경에 방어 처리 확인
+
+    # 11) 설정 클래스
+    - path: "backend/src/main/java/**/config/**/*.java"
+      instructions: |
+        - 자격 증명, 시크릿 하드코딩 금지. @Value / @ConfigurationProperties 로 외부화
+        - SecurityConfig 공개 경로 추가 시 정말 인증이 필요 없는 경로인지 확인
+        - CORS 는 CORS_ALLOWED_ORIGINS 에 지정한 origin 만 허용 (와일드카드 금지)
+        - local, prod 프로필 설정 분리 확인
+
+    # 12) DB 마이그레이션
+    - path: "backend/src/main/resources/db/migration/**/*.sql"
+      instructions: |
+        - 파일명은 V{n}__{설명}.sql. 이미 배포된 버전 파일 수정 금지 (새 버전 추가)
+        - 엔티티 변경과 컬럼 정의 일치 확인
+        - 운영 데이터가 있는 테이블에 NOT NULL 컬럼 추가 시 기본값 또는 데이터 보정 확인
+        - 조회 조건 컬럼의 인덱스 확인
+
+    # 13) 백엔드 테스트
+    - path: "backend/src/test/**/*.java"
+      instructions: |
+        - 서버 테스트는 DB 없이 실행되는 구조 유지
+        - 핵심 도메인 규칙 테스트 누락 여부:
+          - JWT 발급/검증/만료, refresh 토큰 회전과 revoke
+          - 인증 없는 요청 401, 공개 경로 허용
+          - PENDING 스팟이 조회되지 않음
+          - 등록자가 아닌 사용자의 confirm-upload 403
+          - 조회 반경 상한
+          - TMAP 실패 시 502
+        - 응답 DTO 변경 시 *ContractTest 로 JSON 형태 검증
+        - 외부 API(TMAP, 카카오/구글 OAuth, R2)는 모킹 또는 테스트 더블 사용
+        - 테스트 메서드명은 시나리오를 명확히 (given-when-then 권장)
+        - 신규/변경된 코드에 테스트가 누락된 경우 지적
+
+    # 14) 모바일 API 클라이언트
+    - path: "mobile/src/api/**/*.ts"
+      instructions: |
+        - 요청/응답 타입이 백엔드 DTO 와 일치하는지 확인
+        - 401 시 refresh 는 한 번만 시도하고, refresh 실패 시 로그아웃 처리
+        - refresh 요청 자체가 401 인터셉터를 다시 타지 않는지 확인
+        - API 주소는 EXPO_PUBLIC_API_BASE_URL 에서 읽음. 하드코딩 금지
+
+    # 15) 모바일 인증
+    - path: "mobile/src/auth/**/*.{ts,tsx}"
+      instructions: |
+        - 토큰은 네이티브에서 expo-secure-store 에 저장
+        - 웹의 localStorage 저장은 XSS 노출 위험이 있으므로 범위가 넓어지면 지적
+        - 토큰, OAuth 코드를 console 로그로 남기지 않을 것
+        - 로그아웃 시 저장된 토큰 삭제 확인
+
+    # 16) 모바일 화면과 공통 코드
+    - path: "mobile/src/**/*.{ts,tsx}"
+      instructions: |
+        - TypeScript any 사용, 타입 단언 남용 지적
+        - 위치 권한 거부 시 기본 좌표로 동작하는지 확인
+        - 지도 이동 재조회는 debounce 를 거치는지 확인 (요청 폭주 방지)
+        - 네이티브(.tsx)와 웹(.web.tsx) 구현이 함께 바뀌었는지 확인
+        - useEffect 정리(cleanup) 누락, 언마운트 후 setState 확인
+        - 비동기 로딩/에러 상태 처리 누락 확인
+        - 외부 키는 EXPO_PUBLIC_* 환경 변수로만 읽음
+
+    # 17) 모바일 테스트
+    - path: "mobile/src/**/*.test.{ts,tsx}"
+      instructions: |
+        - Jest(jest-expo) 기준
+        - 신규/변경된 로직(토큰 갱신, 스팟 등록 흐름, 거리 계산 등)의 테스트 누락 지적
+        - 네트워크, 위치, SecureStore 는 모킹
+        - 구현 세부가 아닌 사용자에게 보이는 동작을 검증하는지 확인
+
+    # 18) GitHub Actions
+    - path: ".github/workflows/**/*.{yml,yaml}"
+      instructions: |
+        - 시크릿은 ${{ secrets.* }} 로만 참조. 평문 금지
+        - PR CI 가 백엔드 테스트와 모바일 타입체크/테스트를 모두 실행하는지 확인
+        - 배포 workflow 는 main push 에서만 실행되고 동시 실행이 막혀 있는지 확인
+        - 액션 버전은 SHA 또는 메이저 태그 고정 (@latest, 임의 브랜치 참조 금지)
+
+    # 19) 배포 설정
+    - path: "deploy/**"
+      instructions: |
+        - 비밀값은 서버 .env 나 GitHub Environment secret 으로만. 파일에 평문 금지
+        - DB 포트를 외부에 노출하지 않는지 확인
+        - 배포/백업 스크립트의 실패 처리(set -e 등) 확인
+
+    # 20) 빌드 스크립트
+    - path: "**/*.{gradle,gradle.kts}"
+      instructions: |
+        - 불필요한 플러그인, 의존성 추가 점검
+        - 의존성 버전 고정 여부 확인

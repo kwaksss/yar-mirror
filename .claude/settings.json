@@ -12,6 +12,19 @@
           }
         ]
       }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/adr-check.cjs\"",
+            "timeout": 10,
+            "statusMessage": "ADR 양식 검사 중..."
+          }
+        ]
+      }
     ]
   },
   "enabledPlugins": {

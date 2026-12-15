@@ -6,8 +6,13 @@ import type { SpotDetail } from '../types/spot';
 const mockFetchSpotDetail = jest.fn();
 const mockInjectJavaScript = jest.fn();
 
+const mockLikeSpot = jest.fn();
+const mockUnlikeSpot = jest.fn();
+
 jest.mock('../api/spots', () => ({
   fetchSpotDetail: (...args: unknown[]) => mockFetchSpotDetail(...args),
+  likeSpot: (...args: unknown[]) => mockLikeSpot(...args),
+  unlikeSpot: (...args: unknown[]) => mockUnlikeSpot(...args),
 }));
 
 jest.mock('../hooks/useCurrentLocation', () => ({
@@ -51,8 +56,10 @@ const detail: SpotDetail = {
   latitude: 37.5445,
   longitude: 127.0557,
   distanceMeters: 320,
+  likeCount: 12,
   uploaderId: 7,
   createdAt: '2026-01-01T00:00:00Z',
+  likedByMe: false,
 };
 
 const renderScreen = () =>
@@ -158,5 +165,67 @@ describe('SpotDetailScreen walking guide', () => {
     await fireEvent.press(await screen.findByTestId('walk-to-spot-button'));
 
     expect(popTo).toHaveBeenCalledWith('Map', { walkTo: { spotId: 42 } });
+  });
+});
+
+describe('SpotDetailScreen like button', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockFetchSpotDetail.mockResolvedValue(detail);
+  });
+
+  const likeButton = () => screen.getByTestId('spot-like-button');
+  const likeCount = () => screen.getByTestId('spot-like-count');
+
+  it('shows the like count from the detail response', async () => {
+    await renderScreen();
+    expect(await screen.findByTestId('spot-like-count')).toHaveTextContent('12');
+    expect(likeButton()).toHaveTextContent(/♡/);
+  });
+
+  it('likes optimistically, then settles on the server values', async () => {
+    let resolve: (v: unknown) => void = () => {};
+    mockLikeSpot.mockReturnValue(new Promise((r) => (resolve = r)));
+
+    await renderScreen();
+    const button = await screen.findByTestId('spot-like-button');
+    // 응답이 오기 전까지 눌림 처리가 끝나지 않으므로 기다리지 않는다.
+    void fireEvent.press(button);
+
+    // 응답 전에 화면이 먼저 바뀌고, 요청 중에는 다시 누를 수 없다.
+    await waitFor(() => expect(likeCount()).toHaveTextContent('13'));
+    expect(likeButton()).toHaveTextContent(/♥/);
+    expect(likeButton()).toBeDisabled();
+    void fireEvent.press(likeButton());
+    expect(mockLikeSpot).toHaveBeenCalledTimes(1);
+    expect(mockLikeSpot).toHaveBeenCalledWith(42);
+
+    resolve({ spotId: 42, likeCount: 20, likedByMe: true });
+    await waitFor(() => expect(likeCount()).toHaveTextContent('20'));
+    expect(likeButton()).toBeEnabled();
+  });
+
+  it('unlikes when already liked', async () => {
+    mockFetchSpotDetail.mockResolvedValue({ ...detail, likedByMe: true, likeCount: 13 });
+    mockUnlikeSpot.mockResolvedValue({ spotId: 42, likeCount: 12, likedByMe: false });
+
+    await renderScreen();
+    await fireEvent.press(await screen.findByTestId('spot-like-button'));
+
+    expect(mockUnlikeSpot).toHaveBeenCalledWith(42);
+    await waitFor(() => expect(likeCount()).toHaveTextContent('12'));
+    expect(likeButton()).toHaveTextContent(/♡/);
+  });
+
+  it('rolls back to the previous state and tells the user when the request fails', async () => {
+    mockLikeSpot.mockRejectedValue(new Error('network'));
+
+    await renderScreen();
+    await fireEvent.press(await screen.findByTestId('spot-like-button'));
+
+    await waitFor(() => expect(screen.getByTestId('spot-like-error')).toBeTruthy());
+    expect(likeCount()).toHaveTextContent('12');
+    expect(likeButton()).toHaveTextContent(/♡/);
+    expect(likeButton()).toBeEnabled();
   });
 });

@@ -4,12 +4,15 @@ import com.yarmirror.backend.auth.filter.AuthenticatedUser;
 import com.yarmirror.backend.spot.dto.CreateSpotRequest;
 import com.yarmirror.backend.spot.dto.CreateSpotResponse;
 import com.yarmirror.backend.spot.dto.SpotDetailResponse;
+import com.yarmirror.backend.spot.dto.SpotLikeResponse;
 import com.yarmirror.backend.spot.dto.SpotSummaryResponse;
+import com.yarmirror.backend.spot.service.SpotLikeService;
 import com.yarmirror.backend.spot.service.SpotService;
 import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -24,9 +27,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class SpotController {
 
     private final SpotService spotService;
+    private final SpotLikeService spotLikeService;
 
-    public SpotController(SpotService spotService) {
+    public SpotController(SpotService spotService, SpotLikeService spotLikeService) {
         this.spotService = spotService;
+        this.spotLikeService = spotLikeService;
     }
 
     @GetMapping
@@ -37,10 +42,11 @@ public class SpotController {
 
     @GetMapping("/{id}")
     public SpotDetailResponse detail(
+            @AuthenticationPrincipal AuthenticatedUser principal,
             @PathVariable Long id,
             @RequestParam(required = false) Double lat,
             @RequestParam(required = false) Double lng) {
-        return spotService.getDetail(id, lat, lng);
+        return spotService.getDetail(principal.id(), id, lat, lng);
     }
 
     @PostMapping
@@ -54,5 +60,17 @@ public class SpotController {
     public SpotDetailResponse confirmUpload(
             @AuthenticationPrincipal AuthenticatedUser principal, @PathVariable Long id) {
         return spotService.confirmUpload(principal.id(), id);
+    }
+
+    /** 좋아요를 누른다. 이미 눌렀어도 200 이다. */
+    @PostMapping("/{id}/likes")
+    public SpotLikeResponse like(@AuthenticationPrincipal AuthenticatedUser principal, @PathVariable Long id) {
+        return spotLikeService.like(principal.id(), id);
+    }
+
+    /** 좋아요를 취소한다. 누르지 않았어도 200 이다. */
+    @DeleteMapping("/{id}/likes")
+    public SpotLikeResponse unlike(@AuthenticationPrincipal AuthenticatedUser principal, @PathVariable Long id) {
+        return spotLikeService.unlike(principal.id(), id);
     }
 }

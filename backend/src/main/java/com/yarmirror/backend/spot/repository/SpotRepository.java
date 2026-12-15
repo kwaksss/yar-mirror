@@ -20,7 +20,9 @@ public interface SpotRepository extends JpaRepository<Spot, Long> {
                            s.latitude            AS "latitude",
                            s.longitude           AS "longitude",
                            ST_Distance(s.location, ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography)
-                                               AS "distanceMeters"
+                                               AS "distanceMeters",
+                           (SELECT COUNT(*) FROM spot_likes l WHERE l.spot_id = s.id)
+                                               AS "likeCount"
                     FROM spots s
                     WHERE s.photo_upload_status = 'CONFIRMED'
                       AND ST_DWithin(s.location, ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography, :radiusMeters)

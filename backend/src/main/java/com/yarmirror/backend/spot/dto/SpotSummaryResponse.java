@@ -11,5 +11,6 @@ public record SpotSummaryResponse(
         PhotoUploadStatus photoUploadStatus,
         double latitude,
         double longitude,
-        double distanceMeters) {
+        double distanceMeters,
+        long likeCount) {
 }

@@ -10,6 +10,7 @@ import com.yarmirror.backend.spot.dto.SpotSummaryResponse;
 import com.yarmirror.backend.spot.entity.Spot;
 import com.yarmirror.backend.spot.enums.PhotoUploadStatus;
 import com.yarmirror.backend.spot.exception.UploadNotFoundException;
+import com.yarmirror.backend.spot.repository.SpotLikeRepository;
 import com.yarmirror.backend.spot.repository.SpotRepository;
 import com.yarmirror.backend.spot.repository.SpotWithDistanceProjection;
 import com.yarmirror.backend.spot.util.GeoDistance;
@@ -31,12 +32,17 @@ public class SpotService {
             "image/webp", "webp");
 
     private final SpotRepository spotRepository;
+    private final SpotLikeRepository spotLikeRepository;
     private final ObjectStoragePort objectStorage;
     private final SpotProperties spotProperties;
 
     public SpotService(
-            SpotRepository spotRepository, ObjectStoragePort objectStorage, SpotProperties spotProperties) {
+            SpotRepository spotRepository,
+            SpotLikeRepository spotLikeRepository,
+            ObjectStoragePort objectStorage,
+            SpotProperties spotProperties) {
         this.spotRepository = spotRepository;
+        this.spotLikeRepository = spotLikeRepository;
         this.objectStorage = objectStorage;
         this.spotProperties = spotProperties;
     }
@@ -50,12 +56,12 @@ public class SpotService {
     }
 
     @Transactional(readOnly = true)
-    public SpotDetailResponse getDetail(Long spotId, Double latitude, Double longitude) {
+    public SpotDetailResponse getDetail(Long userId, Long spotId, Double latitude, Double longitude) {
         Spot spot = requireSpot(spotId);
         Double distance = (latitude == null || longitude == null)
                 ? null
                 : GeoDistance.haversineMeters(latitude, longitude, spot.getLatitude(), spot.getLongitude());
-        return SpotDetailResponse.of(spot, distance);
+        return toDetail(spot, distance, userId);
     }
 
     @Transactional
@@ -94,14 +100,23 @@ public class SpotService {
             throw new ForbiddenException("only the uploader can confirm this spot's photo upload");
         }
         if (spot.isConfirmed()) {
-            return SpotDetailResponse.of(spot, null);
+            return toDetail(spot, null, uploaderId);
         }
         if (!objectStorage.objectExistsAtUrl(spot.getPhotoUrl())) {
             throw new UploadNotFoundException("photo has not been uploaded for spot " + spotId);
         }
         spot.confirmPhotoUpload();
         spotRepository.save(spot);
-        return SpotDetailResponse.of(spot, null);
+        return toDetail(spot, null, uploaderId);
+    }
+
+    /** 상세 응답에 좋아요 수와 내가 눌렀는지를 채운다. */
+    private SpotDetailResponse toDetail(Spot spot, Double distanceMeters, Long userId) {
+        return SpotDetailResponse.of(
+                spot,
+                distanceMeters,
+                spotLikeRepository.countBySpotId(spot.getId()),
+                spotLikeRepository.existsByUserIdAndSpotId(userId, spot.getId()));
     }
 
     private Spot requireSpot(Long spotId) {
@@ -128,6 +143,7 @@ public class SpotService {
                 PhotoUploadStatus.valueOf(projection.getPhotoUploadStatus()),
                 projection.getLatitude(),
                 projection.getLongitude(),
-                projection.getDistanceMeters());
+                projection.getDistanceMeters(),
+                projection.getLikeCount() == null ? 0L : projection.getLikeCount());
     }
 }

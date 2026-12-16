@@ -13,15 +13,20 @@ description: 관제 세션 또는 개발 세션을 끝낸다. 무엇을 바꿨�
 
 1. `docs/handoff/issue-<번호>.md` 의 "종료" 절을 채운다. 양식은 아래와 같다.
 2. 범위를 벗어난 변경이 있는지 `git diff origin/dev...` 로 확인한다. 있으면 개발자에게 알린다.
-3. `commit-to-pr` 스킬로 커밋하고 PR 을 올린다.
-   - 핸드오프 파일도 같이 커밋한다.
+3. ADR 을 확인한다. 이슈의 "ADR" 칸이 `필요`이거나 `needs-human-review` 라벨이 있으면 한다.
+   - `git diff --name-only origin/dev...` 와 작업 트리에 `docs/adr/*.md` 가 있어야 한다.
+   - 없으면 PR 을 올리지 않고 멈춘다. `adr` 스킬로 쓸지, 이유를 적고 건너뛸지 개발자에게 묻는다.
+   - 있으면 상태를 `채택` 으로 바꾼다.
+4. `commit-to-pr` 스킬로 커밋하고 PR 을 올린다.
+   - 핸드오프 파일과 ADR 도 같이 커밋한다.
+   - ADR 이 있으면 PR 본문에 ADR 경로를 적는다.
    - PR 은 `issue/*` → `dev` 다. 본문 첫 줄에 `Closes #<번호>` 를 쓴다.
-4. PR 이 열리면 `bash .claude/scripts/board.sh move <번호> "In review"` 로 옮긴다.
-5. 병합 방식을 정한다.
+5. PR 이 열리면 `bash .claude/scripts/board.sh move <번호> "In review"` 로 옮긴다.
+6. 병합 방식을 정한다.
    - 이슈에 `needs-human-review` 라벨이 있거나 구조 변경(DB 스키마, API 계약, 인증, `deploy/`, CI, 의존성)이 있으면 병합하지 않는다. "개발자 확인 필요"로 보고한다.
    - 그 밖에는 `gh pr merge <PR> --auto --squash` 로 CI 통과 후 자동 병합을 건다. 실패하면 이유를 보고하고 넘어간다.
-6. 병합되면 `close-linked-issues` 워크플로가 이슈를 닫는다. 보드는 Done 으로 간다.
-7. 브랜치와 worktree 를 정리한다. 아래 "정리" 절을 따른다.
+7. 병합되면 `close-linked-issues` 워크플로가 이슈를 닫는다. 보드는 Done 으로 간다.
+8. 브랜치와 worktree 를 정리한다. 아래 "정리" 절을 따른다.
 
 ### 정리
 
@@ -55,6 +60,7 @@ PR 이 병합된 뒤에만 정리한다.
 - PR: #<번호> (<자동 병합 | 개발자 확인 필요>)
 - 바꾼 것:
   - <사용자가 알아볼 결과 단위로>
+- ADR: <docs/adr/<주제>.md | 없음>
 - 결정:
   - <결정과 이유>
 - 다음에 확인할 것:

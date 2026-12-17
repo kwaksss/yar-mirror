@@ -1,6 +1,6 @@
 ---
 name: commit-to-pr
-description: 작업 트리의 변경을 기능별 커밋으로 나누고, 커밋 메시지를 채팅에 보여 주고 채팅 답(yes/no/새 문구)으로 승인을 받은 뒤 커밋하고 push 하고 dev → main PR 을 올린다. "커밋해줘", "커밋하고 PR 올려줘", "commit-to-pr" 요청에 쓴다.
+description: 작업 트리의 변경을 기능별 커밋으로 나누고, 커밋 메시지를 채팅에 보여 주고 채팅 답(yes/no/새 문구)으로 승인을 받은 뒤 커밋하고 push 하고 dev 대상 PR 을 올린다. 병합은 하지 않는다. "커밋해줘", "커밋하고 PR 올려줘", "commit-to-pr" 요청에 쓴다.
 ---
 
 # commit-to-pr
@@ -51,10 +51,16 @@ type 고르는 기준:
 
 ### 1. 상태 확인
 
-1. `git status --short --branch` 로 브랜치와 변경 파일을 본다.
-2. `git log --oneline -5` 로 최근 커밋을 본다.
-3. 현재 브랜치가 `main` 이면 멈춘다. 개발자에게 브랜치를 물어본다.
-4. `git fetch origin` 후 `git log --oneline origin/main..HEAD` 로 main 에 없는 커밋을 본다.
+1. `gh auth status` 로 GitHub CLI 로그인을 확인한다.
+   - 미설치나 미로그인이면 멈춘다.
+   - 개발자에게 `! gh auth login -h github.com` 을 안내한다.
+2. `git status --short --branch` 로 브랜치와 변경 파일을 본다.
+   - 진행 중인 merge, rebase, 충돌이 있으면 멈추고 보고한다.
+3. `git log --oneline -5` 로 최근 커밋을 본다.
+4. 현재 브랜치가 `main` 이나 `dev` 면 멈춘다. 개발자에게 브랜치를 물어본다.
+   - 이슈 작업은 `issue/<번호>-<slug>` 다.
+   - 이슈 없는 작업은 `<type>-<slug>` 다. 예: `chore-claude-skills`
+5. `git fetch origin` 후 `git log --oneline origin/dev..HEAD` 로 dev 에 없는 커밋을 본다.
 
 ### 2. 커밋할 파일 고르기
 
@@ -128,35 +134,103 @@ feat: 스팟 위치를 도로명 주소로 표현
    - `backend/` 변경: `./gradlew test`
 2. 실패하면 push 하지 않는다. 실패 내용을 개발자에게 보고한다.
 
-### 7. push 와 PR
+### 7. dev 반영과 push
 
-1. `git push origin <브랜치>` 한다. force push 는 하지 않는다.
-2. `gh pr list --head <브랜치> --state open` 으로 열린 PR 이 있는지 본다.
-   - 열려 있으면 새 PR 을 만들지 않는다. 새 커밋이 그 PR 에 들어갔다고 보고한다. 필요하면 `gh pr edit` 로 설명에 이번 변경을 추가한다.
-   - 없으면 `gh pr create --base <base> --head <브랜치>` 로 만든다.
-   - base: `issue/*` 브랜치는 `dev`, 그 밖은 `main` 이다.
-   - `issue/<번호>-*` 브랜치면 PR 본문 첫 줄에 `Closes #<번호>` 를 쓴다.
-3. PR 제목은 커밋과 같은 `type: 요약` 형식이다. 커밋이 여러 개면 가장 큰 변경을 기준으로 쓴다.
-4. PR 본문은 `--body-file` 로 넘긴다. 아래 양식을 쓴다.
-5. `gh` 가 401 을 돌려주면 멈춘다. 개발자에게 `! gh auth login -h github.com` 을 실행하라고 안내한다.
+1. `git log HEAD..origin/dev --oneline` 이 비어 있지 않으면 `git merge origin/dev` 로 최신 dev 를 반영한다.
+   - 이미 push 한 브랜치는 rebase 하지 않는다.
+   - 충돌이 나면 해결하지 않는다. 멈추고 보고한다.
+   - 반영 후 6단계 검증을 다시 돌린다.
+2. `git push -u origin <브랜치>` 한다.
+   - force push 는 하지 않는다.
+   - 거부되면 원인을 보고한다.
 
-PR 본문 양식:
+### 8. PR 만들기
+
+1. `gh pr list --head <브랜치> --state open` 으로 열린 PR 이 있는지 본다.
+2. 열린 PR 이 없으면 새 PR 을 만든다.
+   - `gh pr create --base dev --head <브랜치> --title "<제목>" --body-file <본문 파일>`
+   - base 는 `dev` 다. 다른 PR 위에 쌓는 작업만 그 PR 의 브랜치를 base 로 쓴다. 이 경우 💬 섹션에 먼저 병합할 PR 을 적는다.
+3. 열린 PR 이 있으면 새로 만들지 않는다. 커밋은 push 로 반영된다. 이번 커밋 내용을 기존 본문에 덧붙인다.
+   1. `gh pr view <번호> --json body -q .body` 로 기존 본문을 scratchpad 파일에 저장한다.
+   2. 기존 내용은 지우거나 고치지 않는다.
+   3. 이번 커밋 내용을 기존 본문의 같은 섹션 끝에 추가한다. 섹션 규칙은 아래 "PR 본문" 과 같다.
+   4. 기존 본문에 없는 섹션이 필요하면 템플릿 순서에 맞춰 새로 넣는다.
+   5. ✅ 섹션에는 이번에 실제로 한 것만 추가한다.
+   6. 이번에 추가한 부분만 아래 "윤문" 절차를 거친다.
+   7. `gh pr edit <번호> --body-file <본문 파일>` 로 갱신한다.
+4. 개발자가 "PR 에는 내용 추가하지 마" 라고 하면 3번의 본문 갱신을 건너뛴다.
+5. `gh` 가 401 을 돌려주면 멈춘다. 개발자에게 `! gh auth login -h github.com` 을 안내한다.
+6. 본문 파일은 scratchpad 에 만든다. 저장소 안에 남기지 않는다.
+
+#### PR 제목
+
+- 커밋이 하나면 그 커밋 메시지 첫 줄을 그대로 쓴다.
+- 커밋이 여러 개면 가장 큰 변경의 type 으로 `type: 요약` 을 쓴다.
+
+#### PR 본문
+
+`.github/pull_request_template.md` 의 구성을 그대로 쓴다. HTML 주석은 지운다.
+기준 PR 은 #31, #34 다. 형식이 애매하면 `gh pr view 34` 를 본다.
+
+- 첫 줄 이슈 연결
+  - `issue/<번호>-*` 브랜치면 `Closes #<번호>` 를 쓴다. 병합되면 이슈가 닫힌다.
+  - 앞선 PR 의 후속 작업이면 `Follow-up to #<번호>` 를 쓴다.
+  - 둘 다 없으면 템플릿의 `Closes #` 줄을 지운다.
+- 📝 작업 내용
+  - 해결한 문제와 요구사항을 합니다체 bullet 1~3개로 쓴다.
+- 🔧 주요 변경 사항
+  - 기능이 둘 이상이면 기능 단위로 `###` 소제목을 둔다.
+  - 바뀐 기능, 로직, 기존과 달라진 동작을 짧은 bullet 로 쓴다.
+  - API 경로, 클래스명, 키 이름 같은 식별자는 인라인 코드로 쓴다.
+  - 파일 목록만 나열하지 않는다.
+- ✅ 테스트 및 확인
+  - **실제로 한 것만** 쓴다. 실행한 명령과 결과 개수를 적는다. 예: `` `./gradlew test` 통과(테스트 42개) ``
+  - 확인하지 못한 것은 "~는 확인하지 못함" 으로 이유와 함께 쓴다.
+- 💬 이슈 및 참고사항
+  - 남은 문제, 배포 주의사항, 먼저 병합할 PR, `needs-human-review` 사유를 합니다체 bullet 로 쓴다.
+  - 없으면 섹션을 지운다.
+
+예시:
 
 ```markdown
-## 요약
-<무엇을 왜 바꿨는지 2~3문장>
+Closes #27
 
-## 변경 사항
-- <커밋 또는 기능 단위 목록>
+## 📝 작업 내용
 
-## 테스트
-- <실행한 검사와 결과. 개수까지 적는다>
+- 로그인한 사용자가 스팟에 좋아요를 누르고 취소하는 API 를 추가합니다.
 
-## 확인 필요
-- [ ] <직접 확인하지 못한 항목>
+## 🔧 주요 변경 사항
+
+- `POST`/`DELETE /spots/{id}/likes` 추가. 응답은 `{spotId, likeCount, likedByMe}`
+- 이미 눌렀어도 200, 없는 스팟은 404
+
+## ✅ 테스트 및 확인
+
+- `./gradlew test` 통과(테스트 42개)
+- 실제 DB 동작은 Docker 가 꺼져 있어 확인하지 못함
+
+## 💬 이슈 및 참고사항
+
+- DB 스키마 변경이 있어 `needs-human-review` 대상입니다.
 ```
 
-### 8. 보고
+#### 윤문
+
+`gh pr create`, `gh pr edit` 전에 본문을 아래 순서로 다듬는다.
+
+1. `.claude/rules/writing-style.md` 문체로 먼저 쓴다.
+2. `humanize-korean:humanize-korean` skill 로 윤문한다.
+   - 강도는 `보수` 로 지정한다.
+   - 보존 지침으로 `writing-style.md` 규칙을 넘긴다.
+   - 제목, 목록, 체크박스, 표, 코드 블록, 식별자, 숫자는 바꾸지 말라고 넘긴다.
+3. 윤문 결과가 `writing-style.md` 와 부딪치면 `writing-style.md` 가 이긴다. 아래 문장은 윤문 전 문장으로 되돌린다.
+   - 40자를 넘게 합친 문장
+   - 목록을 문단으로 바꾼 곳
+   - 같은 대상을 다른 단어로 바꾼 곳
+4. 윤문 전후를 diff 로 대조한다. 숫자, 식별자, 조건이 바뀌지 않았는지 본다.
+5. 커밋 메시지는 윤문하지 않는다.
+
+### 9. 보고
 
 개발자에게 아래를 알린다.
 
@@ -165,11 +239,14 @@ PR 본문 양식:
 3. 커밋에서 뺀 파일 목록
 4. PR 링크, 또는 기존 PR 에 커밋이 추가됐다는 사실
 5. CI 결과. 아직 진행 중이면 진행 중이라고 쓴다.
+6. 병합은 하지 않았다는 사실. 자동 병합 설정은 `session-end` 가 맡는다.
 
 ## 하지 않는 것
 
 - 승인 없이 커밋하지 않는다.
-- `main` 에 직접 커밋하거나 push 하지 않는다.
+- `main`, `dev` 에 직접 커밋하거나 push 하지 않는다.
 - force push, `--no-verify`, `--amend` 로 이미 push 한 커밋을 바꾸지 않는다.
 - 비밀값이 들어갈 수 있는 파일을 커밋하지 않는다.
-- PR 을 병합하지 않는다. 병합은 개발자가 한다.
+- PR 을 병합하지 않는다. `gh pr merge` 를 쓰지 않는다. 자동 병합 설정은 `session-end` 가 한다.
+- 이미 push 한 브랜치를 rebase 하지 않는다.
+- dev 반영 중 충돌을 임의로 해결하지 않는다.

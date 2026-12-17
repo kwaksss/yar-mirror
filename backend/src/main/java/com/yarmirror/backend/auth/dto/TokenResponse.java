@@ -1,6 +1,5 @@
 package com.yarmirror.backend.auth.dto;
 
-import com.yarmirror.backend.auth.TokenPair;
 
 public record TokenResponse(String accessToken, String refreshToken, String tokenType, long expiresIn) {
 

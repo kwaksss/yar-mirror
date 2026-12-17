@@ -17,6 +17,7 @@ import { useCurrentLocation } from '../hooks/useCurrentLocation';
 import { usePlaceSearch } from '../hooks/usePlaceSearch';
 import { useReverseGeocode } from '../hooks/useReverseGeocode';
 import { PlaceSearchBar } from '../components/PlaceSearchBar';
+import { PhotoEditor, type EditedPhoto } from '../components/PhotoEditor';
 import type { RootScreenProps } from '../navigation/types';
 import { registerSpot } from '../spots/registerSpot';
 import { addOptimisticSpot, removeSpot, replaceSpot } from '../spots/spotsStore';
@@ -24,12 +25,14 @@ import type { LatLng } from '../types/geo';
 import { PinDot, PlusIcon } from '../components/ui/Icons';
 import { CONTENT_MAX_WIDTH, colors, radius, space, type } from '../theme';
 
-type PickedPhoto = { uri: string; contentType: string };
+type PickedAsset = { uri: string; width: number; height: number };
 
 export function SpotRegisterScreen({ navigation, route }: RootScreenProps<'SpotRegister'>) {
   const { center } = useCurrentLocation();
   const [position, setPosition] = useState<LatLng | null>(route.params?.initialCenter ?? null);
-  const [photo, setPhoto] = useState<PickedPhoto | null>(null);
+  const [photo, setPhoto] = useState<EditedPhoto | null>(null);
+  // 고른 사진은 편집기에서 잘라야 첨부된다. 취소하면 이전 상태(사진 없음 또는 이전 사진)로 남는다.
+  const [editing, setEditing] = useState<PickedAsset | null>(null);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -70,7 +73,7 @@ export function SpotRegisterScreen({ navigation, route }: RootScreenProps<'SpotR
     if (result.canceled) return;
 
     const asset = result.assets[0];
-    setPhoto({ uri: asset.uri, contentType: asset.mimeType ?? 'image/jpeg' });
+    setEditing({ uri: asset.uri, width: asset.width, height: asset.height });
     setError(null);
   };
 
@@ -168,7 +171,12 @@ export function SpotRegisterScreen({ navigation, route }: RootScreenProps<'SpotR
           <Text style={type.heading}>사진</Text>
           {photo ? (
             <View>
-              <Image testID="picked-photo" source={{ uri: photo.uri }} style={styles.preview} />
+              <Image
+                testID="picked-photo"
+                source={{ uri: photo.uri }}
+                style={styles.preview}
+                resizeMode="contain"
+              />
               <Pressable
                 testID="pick-photo-button"
                 accessibilityRole="button"
@@ -245,6 +253,16 @@ export function SpotRegisterScreen({ navigation, route }: RootScreenProps<'SpotR
           )}
         </Pressable>
       </View>
+      {editing ? (
+        <PhotoEditor
+          {...editing}
+          onCancel={() => setEditing(null)}
+          onDone={(edited) => {
+            setPhoto(edited);
+            setEditing(null);
+          }}
+        />
+      ) : null}
     </ScrollView>
   );
 }
@@ -286,8 +304,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: space.xs,
   },
-  // 상세 화면과 같은 3:4(세로형 4:3) 비율로 미리 보여준다.
-  preview: { width: '100%', aspectRatio: 3 / 4, borderRadius: radius.lg, backgroundColor: colors.surface },
+  // 상세 화면(SpotPhoto)과 같이 가로 3 : 세로 4 프레임에 잘림 없이, 여백은 검정으로 보여 준다.
+  preview: { width: '100%', aspectRatio: 3 / 4, borderRadius: radius.lg, backgroundColor: '#000' },
   changePhoto: {
     position: 'absolute',
     right: space.md,

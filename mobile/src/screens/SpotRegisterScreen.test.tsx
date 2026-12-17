@@ -16,8 +16,28 @@ jest.mock('expo-image-picker', () => ({
   requestMediaLibraryPermissionsAsync: jest.fn(async () => ({ granted: true })),
   launchImageLibraryAsync: jest.fn(async () => ({
     canceled: false,
-    assets: [{ uri: 'file:///tmp/mirror.jpg', mimeType: 'image/jpeg' }],
+    assets: [{ uri: 'file:///tmp/mirror.jpg', mimeType: 'image/jpeg', width: 900, height: 1600 }],
   })),
+}));
+
+const mockCrop = jest.fn();
+jest.mock('expo-image-manipulator', () => ({
+  SaveFormat: { JPEG: 'jpeg' },
+  ImageManipulator: {
+    manipulate: () => {
+      const context = {
+        rotate: () => context,
+        crop: (rect: unknown) => {
+          mockCrop(rect);
+          return context;
+        },
+        renderAsync: async () => ({
+          saveAsync: async () => ({ uri: 'file:///tmp/cropped.jpg', width: 900, height: 1200 }),
+        }),
+      };
+      return context;
+    },
+  },
 }));
 
 jest.mock('../hooks/useCurrentLocation', () => ({
@@ -73,10 +93,17 @@ const replyWithAddress = async (payload: unknown) => {
   });
 };
 
-const fillFormAndSubmit = async () => {
+const pickAndEditPhoto = async () => {
   await act(async () => {
     fireEvent.press(screen.getByTestId('pick-photo-button'));
   });
+  await act(async () => {
+    fireEvent.press(screen.getByTestId('photo-editor-done'));
+  });
+};
+
+const fillFormAndSubmit = async () => {
+  await pickAndEditPhoto();
   await act(async () => {
     fireEvent.changeText(screen.getByTestId('spot-name-input'), '성수동 전신거울');
   });
@@ -222,5 +249,50 @@ describe('SpotRegisterScreen place search', () => {
     await replyWithAddress({ type: 'places', id: 1, failed: false, places: [] });
 
     expect(screen.getByTestId('place-search-results')).toHaveTextContent(/검색 결과가 없어요/);
+  });
+});
+
+describe('SpotRegisterScreen photo editor', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockCreateSpot.mockResolvedValue({
+      spotId: 42,
+      photoUploadStatus: 'PENDING',
+      photoUrl: 'http://localhost:8080/local-storage/spots/uuid.jpg',
+      uploadUrl: 'http://localhost:8080/local-storage/spots/uuid.jpg',
+      uploadMethod: 'PUT',
+      uploadUrlExpiresAt: '2026-01-01T00:10:00Z',
+    });
+    mockUploadPhoto.mockResolvedValue(undefined);
+    mockConfirmUpload.mockResolvedValue({ id: 42 });
+  });
+
+  it('uploads only the area cropped in the editor', async () => {
+    await renderScreen();
+    await fillFormAndSubmit();
+
+    // 9:16 사진을 그대로 완료하면 위아래만 잘린 3:4 영역이 된다.
+    expect(mockCrop).toHaveBeenCalledWith({ originX: 0, originY: 200, width: 900, height: 1200 });
+    await waitFor(() =>
+      expect(mockUploadPhoto).toHaveBeenCalledWith(
+        expect.any(String),
+        'file:///tmp/cropped.jpg',
+        'image/jpeg',
+        'PUT',
+      ),
+    );
+  });
+
+  it('attaches nothing when the editor is cancelled', async () => {
+    await renderScreen();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('pick-photo-button'));
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByTestId('photo-editor-cancel'));
+    });
+
+    expect(screen.queryByTestId('photo-editor')).toBeNull();
+    expect(screen.queryByTestId('picked-photo')).toBeNull();
   });
 });

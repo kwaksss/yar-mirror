@@ -4,6 +4,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -13,11 +14,14 @@ import com.yarmirror.backend.auth.filter.AuthenticatedUser;
 import com.yarmirror.backend.auth.filter.JwtAuthenticationFilter;
 import com.yarmirror.backend.auth.service.JwtService;
 import com.yarmirror.backend.common.config.SecurityConfig;
+import com.yarmirror.backend.common.error.NotFoundException;
 import com.yarmirror.backend.spot.dto.CreateSpotResponse;
 import com.yarmirror.backend.spot.dto.SpotDetailResponse;
+import com.yarmirror.backend.spot.dto.SpotLikeResponse;
 import com.yarmirror.backend.spot.dto.SpotSummaryResponse;
 import com.yarmirror.backend.spot.enums.PhotoUploadStatus;
 import com.yarmirror.backend.spot.exception.UploadNotFoundException;
+import com.yarmirror.backend.spot.service.SpotLikeService;
 import com.yarmirror.backend.spot.service.SpotService;
 import java.time.Instant;
 import java.util.List;
@@ -47,6 +51,9 @@ class SpotControllerContractTest {
 
     @MockitoBean
     private SpotService spotService;
+
+    @MockitoBean
+    private SpotLikeService spotLikeService;
 
     @MockitoBean
     private JwtService jwtService;
@@ -120,7 +127,8 @@ class SpotControllerContractTest {
                         PhotoUploadStatus.CONFIRMED,
                         37.5663,
                         126.9779,
-                        12.5)));
+                        12.5,
+                        3L)));
 
         mockMvc.perform(get("/spots")
                         .with(uploader())
@@ -136,7 +144,10 @@ class SpotControllerContractTest {
                 .andExpect(jsonPath("$[0].photoUploadStatus").value("CONFIRMED"))
                 .andExpect(jsonPath("$[0].latitude").value(37.5663))
                 .andExpect(jsonPath("$[0].longitude").value(126.9779))
-                .andExpect(jsonPath("$[0].distanceMeters").value(12.5));
+                .andExpect(jsonPath("$[0].distanceMeters").value(12.5))
+                .andExpect(jsonPath("$[0].likeCount").value(3))
+                // 목록에는 likedByMe 를 넣지 않는다
+                .andExpect(jsonPath("$[0].likedByMe").doesNotExist());
     }
 
     @Test
@@ -147,7 +158,7 @@ class SpotControllerContractTest {
 
     @Test
     void spotDetailReturnsDistanceFromTheQueryCoordinates() throws Exception {
-        when(spotService.getDetail(55L, 37.4979, 127.0276))
+        when(spotService.getDetail(7L, 55L, 37.4979, 127.0276))
                 .thenReturn(new SpotDetailResponse(
                         55L,
                         "시청 거울",
@@ -159,7 +170,9 @@ class SpotControllerContractTest {
                         126.9779,
                         8815.0,
                         7L,
-                        CREATED_AT));
+                        CREATED_AT,
+                        4L,
+                        true));
 
         mockMvc.perform(get("/spots/55").with(uploader()).param("lat", "37.4979").param("lng", "127.0276"))
                 .andExpect(status().isOk())
@@ -167,7 +180,9 @@ class SpotControllerContractTest {
                 .andExpect(jsonPath("$.photoUploadStatus").value("CONFIRMED"))
                 .andExpect(jsonPath("$.distanceMeters").value(8815.0))
                 .andExpect(jsonPath("$.uploaderId").value(7))
-                .andExpect(jsonPath("$.createdAt").value("2026-01-01T00:00:00Z"));
+                .andExpect(jsonPath("$.createdAt").value("2026-01-01T00:00:00Z"))
+                .andExpect(jsonPath("$.likeCount").value(4))
+                .andExpect(jsonPath("$.likedByMe").value(true));
     }
 
     @Test
@@ -184,7 +199,9 @@ class SpotControllerContractTest {
                         126.9779,
                         null,
                         7L,
-                        CREATED_AT));
+                        CREATED_AT,
+                        4L,
+                        true));
         when(spotService.confirmUpload(7L, 56L)).thenThrow(new UploadNotFoundException("photo has not been uploaded"));
 
         mockMvc.perform(post("/spots/55/confirm-upload").with(uploader()))
@@ -194,5 +211,43 @@ class SpotControllerContractTest {
         mockMvc.perform(post("/spots/56/confirm-upload").with(uploader()))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("UPLOAD_NOT_FOUND"));
+    }
+
+    @Test
+    void likeAndUnlikeReturnSpotIdLikeCountAndLikedByMe() throws Exception {
+        // given
+        when(spotLikeService.like(7L, 55L)).thenReturn(new SpotLikeResponse(55L, 4L, true));
+        when(spotLikeService.unlike(7L, 55L)).thenReturn(new SpotLikeResponse(55L, 3L, false));
+
+        // when, then
+        mockMvc.perform(post("/spots/55/likes").with(uploader()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.spotId").value(55))
+                .andExpect(jsonPath("$.likeCount").value(4))
+                .andExpect(jsonPath("$.likedByMe").value(true));
+
+        mockMvc.perform(delete("/spots/55/likes").with(uploader()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.spotId").value(55))
+                .andExpect(jsonPath("$.likeCount").value(3))
+                .andExpect(jsonPath("$.likedByMe").value(false));
+    }
+
+    @Test
+    void likesRequireAuthenticationAndReturnNotFoundForUnknownSpot() throws Exception {
+        // given
+        when(spotLikeService.like(7L, 404L)).thenThrow(new NotFoundException("spot not found: 404"));
+        when(spotLikeService.unlike(7L, 404L)).thenThrow(new NotFoundException("spot not found: 404"));
+
+        // when, then
+        mockMvc.perform(post("/spots/55/likes")).andExpect(status().isUnauthorized());
+        mockMvc.perform(delete("/spots/55/likes")).andExpect(status().isUnauthorized());
+
+        mockMvc.perform(post("/spots/404/likes").with(uploader()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+        mockMvc.perform(delete("/spots/404/likes").with(uploader()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
     }
 }

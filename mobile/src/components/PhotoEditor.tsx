@@ -97,6 +97,13 @@ export function PhotoEditor({ uri, width, height, onCancel, onDone }: Props) {
         onPanResponderGrant: () => {
           gesture.current = { dx: 0, dy: 0, distance: 0 };
         },
+        // 손가락이 바뀌면 이전 손가락으로 잰 핀치 거리를 버린다. dx·dy 는 누적값이라 그대로 둔다.
+        onPanResponderStart: () => {
+          gesture.current.distance = 0;
+        },
+        onPanResponderEnd: () => {
+          gesture.current.distance = 0;
+        },
         onPanResponderMove: (event, state) => {
           if (!frameWidth) return;
           const touches = event.nativeEvent.touches ?? [];

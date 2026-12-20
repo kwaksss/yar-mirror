@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { fetchSpotDetail, likeSpot, unlikeSpot } from '../api/spots';
 import { KakaoMapView } from '../components/KakaoMapView';
+import { SpotPhoto } from '../components/SpotPhoto';
 import { PinDot } from '../components/ui/Icons';
 import { useCurrentLocation } from '../hooks/useCurrentLocation';
 import { useInsets } from '../hooks/useInsets';
@@ -137,18 +138,7 @@ export function SpotDetailScreen({ navigation, route }: RootScreenProps<'SpotDet
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: insets.bottom + 40 }]}>
         <View style={styles.column}>
-          {spot.photoUrl ? (
-            <Image
-              testID="spot-photo"
-              source={{ uri: spot.photoUrl }}
-              style={styles.photo}
-              resizeMode="cover"
-            />
-          ) : (
-            <View style={[styles.photo, styles.photoPlaceholder]}>
-              <Text style={type.caption}>아직 사진이 없어요</Text>
-            </View>
-          )}
+          <SpotPhoto uri={spot.photoUrl} />
 
           <View style={styles.sheet}>
             <View style={styles.titleRow}>
@@ -237,9 +227,6 @@ const styles = StyleSheet.create({
   back: { position: 'absolute', left: space.lg },
   scroll: { flexGrow: 1 },
   column: { width: '100%', maxWidth: CONTENT_MAX_WIDTH, alignSelf: 'center' },
-  // 거울샷은 세로 사진이 대부분이라 3:4(세로형 4:3) 비율로 고정한다.
-  photo: { width: '100%', aspectRatio: 3 / 4, backgroundColor: colors.surface },
-  photoPlaceholder: { alignItems: 'center', justifyContent: 'center' },
   // 사진 아래쪽에 살짝 겹쳐 올라오는 본문 — 지도 미리보기 시트가 그대로 펼쳐진 모양을 잇는다.
   sheet: {
     marginTop: -radius.sheet,

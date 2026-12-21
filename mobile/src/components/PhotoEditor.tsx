@@ -80,9 +80,12 @@ export function PhotoEditor({ uri, width, height, onCancel, onDone }: Props) {
   // 화면 영역 안에 들어가는 가장 큰 3:4 프레임. 좌표는 프레임 너비 단위라 px 은 이 값으로 바꾼다.
   const frameWidth = Math.min(stage.width, stage.height / FRAME_HEIGHT);
 
+  // done 은 누른 시점의 view 로 자르므로 저장 중에는 화면 프레이밍도 고정한다.
+  // PanResponder 는 만든 시점의 update 를 쥐고 있어 state 대신 ref 로 본다.
+  const savingRef = useRef(false);
   const update = (next: (prev: Framing) => Framing) =>
     setView((prev) => {
-      if (!image) return prev;
+      if (!image || savingRef.current) return prev;
       const raw = next(prev);
       const zoom = clampZoom(raw.zoom);
       return { zoom, ...clampOffset(image, zoom, raw) };
@@ -155,6 +158,7 @@ export function PhotoEditor({ uri, width, height, onCancel, onDone }: Props) {
 
   const done = async () => {
     if (!image || !original) return;
+    savingRef.current = true;
     setSaving(true);
     setError(null);
     try {
@@ -168,6 +172,7 @@ export function PhotoEditor({ uri, width, height, onCancel, onDone }: Props) {
       onDone({ uri: saved.uri, contentType: 'image/jpeg' });
     } catch {
       setError('사진을 자르지 못했어요. 다시 시도해 주세요.');
+      savingRef.current = false;
       setSaving(false);
     }
   };

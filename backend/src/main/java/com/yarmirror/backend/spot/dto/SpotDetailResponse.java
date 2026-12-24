@@ -15,9 +15,15 @@ public record SpotDetailResponse(
         double longitude,
         Double distanceMeters,
         Long uploaderId,
-        Instant createdAt) {
+        Instant createdAt,
+        long likeCount,
+        boolean likedByMe) {
 
-    public static SpotDetailResponse of(Spot spot, Double distanceMeters) {
+    /**
+     * @param likeCount 스팟의 좋아요 수
+     * @param likedByMe 요청한 사용자가 좋아요를 눌렀는지
+     */
+    public static SpotDetailResponse of(Spot spot, Double distanceMeters, long likeCount, boolean likedByMe) {
         return new SpotDetailResponse(
                 spot.getId(),
                 spot.getName(),
@@ -29,6 +35,8 @@ public record SpotDetailResponse(
                 spot.getLongitude(),
                 distanceMeters,
                 spot.getUploaderId(),
-                spot.getCreatedAt());
+                spot.getCreatedAt(),
+                likeCount,
+                likedByMe);
     }
 }

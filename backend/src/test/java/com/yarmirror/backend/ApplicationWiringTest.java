@@ -10,6 +10,7 @@ import com.yarmirror.backend.auth.repository.RefreshTokenRepository;
 import com.yarmirror.backend.auth.service.JwtService;
 import com.yarmirror.backend.spot.config.SpotProperties;
 import com.yarmirror.backend.spot.controller.SpotController;
+import com.yarmirror.backend.spot.repository.SpotLikeRepository;
 import com.yarmirror.backend.spot.repository.SpotRepository;
 import com.yarmirror.backend.storage.ObjectStoragePort;
 import com.yarmirror.backend.user.enums.AuthProvider;
@@ -45,6 +46,9 @@ class ApplicationWiringTest {
 
     @MockitoBean
     private SpotRepository spotRepository;
+
+    @MockitoBean
+    private SpotLikeRepository spotLikeRepository;
 
     @Autowired
     private JwtProperties jwtProperties;

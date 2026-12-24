@@ -19,4 +19,7 @@ public interface SpotWithDistanceProjection {
     Double getLongitude();
 
     Double getDistanceMeters();
+
+    /** 스팟의 좋아요 수. 좋아요가 없으면 0. */
+    Long getLikeCount();
 }

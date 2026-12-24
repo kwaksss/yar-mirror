@@ -11,13 +11,10 @@ Spring Boot REST API 서버(`backend/`)와 React Native(Expo) 클라이언트(`m
 클라이언트는 JWT를 `Authorization: Bearer` 헤더에 담아 API를 호출하고, 응답 JSON으로 화면을 갱신합니다.
 
 - **웹앱:** [yarmirror.com.de](https://yarmirror.com.de)
-- **API:** [api.yarmirror.com.de](https://api.yarmirror.com.de)
-
 
 - [제품 요구사항 (PRD)](docs/PRD.md)
-- [개발 계획 (PLAN)](docs/PLAN.md)
 - [이슈, 세션, 보드 운영 방식](docs/WORKFLOW.md)
-- [배포 절차](docs/DEPLOY.md)
+
 
 ## 기술 스택
 

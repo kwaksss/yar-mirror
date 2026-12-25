@@ -12,6 +12,7 @@ export type Spot = {
   longitude: number;
   /** Null for a locally created spot that the server has not measured yet. */
   distanceMeters: number | null;
+  likeCount: number;
 };
 
 /** Mirrors the backend SpotDetailResponse (GET /spots/{id}, confirm-upload). */

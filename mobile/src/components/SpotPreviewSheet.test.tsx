@@ -13,6 +13,7 @@ const spot: Spot = {
   latitude: 37.5445,
   longitude: 127.0557,
   distanceMeters: 320,
+  likeCount: 12,
 };
 
 describe('SpotPreviewSheet', () => {
@@ -25,6 +26,27 @@ describe('SpotPreviewSheet', () => {
     expect(screen.getByTestId('spot-preview-distance')).toHaveTextContent('320m');
     expect(screen.getByText('서울 성동구 성수이로 10')).toBeTruthy();
     expect(screen.getByTestId('spot-preview-photo')).toBeTruthy();
+  });
+
+  it('shows the like count of the spot', async () => {
+    await render(
+      <SpotPreviewSheet spot={spot} distanceText="320m" onOpen={jest.fn()} onClose={jest.fn()} />,
+    );
+
+    expect(screen.getByTestId('spot-preview-like-count')).toHaveTextContent('♥ 12');
+  });
+
+  it('shows zero likes for a spot nobody has liked', async () => {
+    await render(
+      <SpotPreviewSheet
+        spot={{ ...spot, likeCount: 0 }}
+        distanceText="320m"
+        onOpen={jest.fn()}
+        onClose={jest.fn()}
+      />,
+    );
+
+    expect(screen.getByTestId('spot-preview-like-count')).toHaveTextContent('♥ 0');
   });
 
   it('hides the distance when it is unknown', async () => {

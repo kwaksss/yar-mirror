@@ -184,6 +184,13 @@ export function SpotPreviewSheet({
           <Text style={[type.body, styles.address]} numberOfLines={1}>
             {addressText ?? displayableAddress(spot.address) ?? '주소 정보 없음'}
           </Text>
+          <View
+            testID="spot-preview-like-count"
+            accessibilityLabel={`좋아요 ${spot.likeCount}개`}
+            style={styles.likePill}
+          >
+            <Text style={styles.likeText}>♥ {spot.likeCount}</Text>
+          </View>
         </View>
 
         {spot.photoUrl && spot.photoUploadStatus === 'CONFIRMED' ? (
@@ -202,6 +209,9 @@ export function SpotPreviewSheet({
     </Animated.View>
   );
 }
+
+/** 좋아요 수 알약의 연한 빨간 바탕. */
+const LIKE_PILL_BG = '#FDECEC';
 
 const styles = StyleSheet.create({
   sheet: {
@@ -231,6 +241,13 @@ const styles = StyleSheet.create({
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, marginTop: space.xs },
   distance: { ...type.label, color: colors.accent },
   address: { flex: 1 },
+  likePill: {
+    paddingHorizontal: space.sm,
+    paddingVertical: 2,
+    borderRadius: radius.pill,
+    backgroundColor: LIKE_PILL_BG,
+  },
+  likeText: { ...type.caption, fontWeight: '600', color: colors.danger },
   photo: {
     flex: 1,
     width: '100%',

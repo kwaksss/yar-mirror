@@ -5,7 +5,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.yarmirror.backend.auth.config.JwtProperties;
 import com.yarmirror.backend.auth.enums.TokenType;
-import com.yarmirror.backend.auth.exception.InvalidTokenException;
+import com.yarmirror.backend.auth.exception.AuthErrorCode;
+import com.yarmirror.backend.auth.exception.AuthException;
 import io.jsonwebtoken.Claims;
 import java.time.Clock;
 import java.time.Duration;
@@ -45,7 +46,7 @@ class JwtServiceTest {
         JwtService later = serviceAt(NOW.plusSeconds(ACCESS_TTL).plus(Duration.ofMinutes(1)));
 
         assertThatThrownBy(() -> later.parse(token, TokenType.ACCESS))
-                .isInstanceOf(InvalidTokenException.class);
+                .isInstanceOf(AuthException.class).hasFieldOrPropertyWithValue("errorCode", AuthErrorCode.INVALID_TOKEN);
     }
 
     @Test
@@ -73,8 +74,8 @@ class JwtServiceTest {
         String refreshToken = service.issueRefreshToken(7L);
 
         assertThatThrownBy(() -> service.parse(refreshToken, TokenType.ACCESS))
-                .isInstanceOf(InvalidTokenException.class)
-                .hasMessageContaining("expected ACCESS");
+                .isInstanceOf(AuthException.class).hasFieldOrPropertyWithValue("errorCode", AuthErrorCode.INVALID_TOKEN)
+                .extracting("details.reason").asString().contains("expected ACCESS");
     }
 
     @Test
@@ -84,7 +85,7 @@ class JwtServiceTest {
         String foreignToken = new JwtService(foreign, Clock.fixed(NOW, ZoneOffset.UTC)).issueAccessToken(1L, "x");
 
         assertThatThrownBy(() -> serviceAt(NOW).parse(foreignToken, TokenType.ACCESS))
-                .isInstanceOf(InvalidTokenException.class);
+                .isInstanceOf(AuthException.class).hasFieldOrPropertyWithValue("errorCode", AuthErrorCode.INVALID_TOKEN);
     }
 
     @Test
@@ -93,9 +94,9 @@ class JwtServiceTest {
         String token = service.issueAccessToken(42L, "미러러");
         String tampered = token.substring(0, token.length() - 2) + "xy";
 
-        assertThatThrownBy(() -> service.parse(tampered, TokenType.ACCESS)).isInstanceOf(InvalidTokenException.class);
-        assertThatThrownBy(() -> service.parse("  ", TokenType.ACCESS)).isInstanceOf(InvalidTokenException.class);
-        assertThatThrownBy(() -> service.parse("not-a-jwt", TokenType.ACCESS)).isInstanceOf(InvalidTokenException.class);
+        assertThatThrownBy(() -> service.parse(tampered, TokenType.ACCESS)).isInstanceOf(AuthException.class).hasFieldOrPropertyWithValue("errorCode", AuthErrorCode.INVALID_TOKEN);
+        assertThatThrownBy(() -> service.parse("  ", TokenType.ACCESS)).isInstanceOf(AuthException.class).hasFieldOrPropertyWithValue("errorCode", AuthErrorCode.INVALID_TOKEN);
+        assertThatThrownBy(() -> service.parse("not-a-jwt", TokenType.ACCESS)).isInstanceOf(AuthException.class).hasFieldOrPropertyWithValue("errorCode", AuthErrorCode.INVALID_TOKEN);
     }
 
     @Test

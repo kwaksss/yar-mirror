@@ -12,16 +12,19 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.yarmirror.backend.auth.dto.OAuthLoginCommand;
 import com.yarmirror.backend.auth.dto.TokenPair;
-import com.yarmirror.backend.auth.exception.InvalidTokenException;
+import com.yarmirror.backend.auth.exception.AuthErrorCode;
+import com.yarmirror.backend.auth.exception.AuthException;
 import com.yarmirror.backend.auth.filter.AuthenticatedUser;
 import com.yarmirror.backend.auth.filter.JwtAuthenticationFilter;
 import com.yarmirror.backend.auth.service.AuthService;
 import com.yarmirror.backend.auth.service.JwtService;
 import com.yarmirror.backend.common.config.SecurityConfig;
-import com.yarmirror.backend.common.error.NotFoundException;
 import com.yarmirror.backend.user.entity.User;
 import com.yarmirror.backend.user.enums.AuthProvider;
+import com.yarmirror.backend.user.exception.UserErrorCode;
+import com.yarmirror.backend.user.exception.UserException;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -163,7 +166,7 @@ class AuthControllerContractTest {
     void refreshReturnsARotatedPairAndRejectsARevokedToken() throws Exception {
         when(authService.refresh("good-refresh")).thenReturn(TokenPair.bearer("new-access", "new-refresh", 1800));
         when(authService.refresh("revoked-refresh"))
-                .thenThrow(new InvalidTokenException("refresh token has been revoked"));
+                .thenThrow(new AuthException(AuthErrorCode.INVALID_TOKEN, Map.of()));
 
         mockMvc.perform(post("/auth/refresh")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -176,7 +179,7 @@ class AuthControllerContractTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"refreshToken\": \"revoked-refresh\"}"))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value("INVALID_TOKEN"));
+                .andExpect(jsonPath("$.code").value("auth01"));
     }
 
     @Test
@@ -207,11 +210,11 @@ class AuthControllerContractTest {
     @Test
     @DisplayName("내 정보 조회: 인증된 사용자의 DB row가 삭제되어 없으면 404를 반환한다")
     void meReturnsFourOhFourWhenTheUserRowIsGone() throws Exception {
-        when(authService.getUser(7L)).thenThrow(new NotFoundException("user not found: 7"));
+        when(authService.getUser(7L)).thenThrow(new UserException(UserErrorCode.USER_NOT_FOUND, Map.of()));
 
         mockMvc.perform(get("/auth/me").with(authentication(new UsernamePasswordAuthenticationToken(
                         new AuthenticatedUser(7L, "미러러"), null, List.of()))))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+                .andExpect(jsonPath("$.code").value("user01"));
     }
 }

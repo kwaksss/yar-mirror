@@ -1,10 +1,12 @@
 package com.yarmirror.backend.route.service;
 
-import com.yarmirror.backend.common.error.NotFoundException;
 import com.yarmirror.backend.route.client.TmapWalkingRouteClient;
 import com.yarmirror.backend.route.dto.WalkingRouteResponse;
 import com.yarmirror.backend.spot.entity.Spot;
+import com.yarmirror.backend.spot.exception.SpotErrorCode;
+import com.yarmirror.backend.spot.exception.SpotException;
 import com.yarmirror.backend.spot.repository.SpotRepository;
+import java.util.Map;
 import org.springframework.stereotype.Service;
 
 /**
@@ -28,7 +30,7 @@ public class WalkingRouteService {
             throw new IllegalArgumentException("fromLat/fromLng out of range");
         }
         Spot spot = spotRepository.findById(spotId)
-                .orElseThrow(() -> new NotFoundException("spot not found: " + spotId));
+                .orElseThrow(() -> new SpotException(SpotErrorCode.SPOT_NOT_FOUND, Map.of("spotId", spotId)));
         return tmapClient.fetch(fromLat, fromLng, spot.getLatitude(), spot.getLongitude());
     }
 }

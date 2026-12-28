@@ -12,7 +12,8 @@ import com.yarmirror.backend.auth.dto.OAuthLoginCommand;
 import com.yarmirror.backend.auth.dto.TokenPair;
 import com.yarmirror.backend.auth.entity.RefreshToken;
 import com.yarmirror.backend.auth.enums.TokenType;
-import com.yarmirror.backend.auth.exception.InvalidTokenException;
+import com.yarmirror.backend.auth.exception.AuthErrorCode;
+import com.yarmirror.backend.auth.exception.AuthException;
 import com.yarmirror.backend.auth.oauth.OAuthProviderAdapter;
 import com.yarmirror.backend.auth.oauth.OAuthProviderRegistry;
 import com.yarmirror.backend.auth.oauth.OAuthUserInfo;
@@ -140,8 +141,8 @@ class AuthServiceTest {
                 .thenReturn(Optional.of(stored));
 
         assertThatThrownBy(() -> authService.refresh(rawRefresh))
-                .isInstanceOf(InvalidTokenException.class)
-                .hasMessageContaining("revoked");
+                .isInstanceOf(AuthException.class).hasFieldOrPropertyWithValue("errorCode", AuthErrorCode.INVALID_TOKEN)
+                .extracting("details.reason").asString().contains("revoked");
         verify(userRepository, never()).findById(any());
     }
 
@@ -153,8 +154,8 @@ class AuthServiceTest {
                 .thenReturn(Optional.of(stored));
 
         assertThatThrownBy(() -> authService.refresh(rawRefresh))
-                .isInstanceOf(InvalidTokenException.class)
-                .hasMessageContaining("expired");
+                .isInstanceOf(AuthException.class).hasFieldOrPropertyWithValue("errorCode", AuthErrorCode.INVALID_TOKEN)
+                .extracting("details.reason").asString().contains("expired");
     }
 
     @Test
@@ -163,14 +164,14 @@ class AuthServiceTest {
         when(refreshTokenRepository.findByTokenHash(TokenHasher.sha256Hex(rawRefresh)))
                 .thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> authService.refresh(rawRefresh)).isInstanceOf(InvalidTokenException.class);
+        assertThatThrownBy(() -> authService.refresh(rawRefresh)).isInstanceOf(AuthException.class).hasFieldOrPropertyWithValue("errorCode", AuthErrorCode.INVALID_TOKEN);
     }
 
     @Test
     void refreshRejectsAnAccessTokenPresentedAsRefreshToken() {
         String accessToken = jwtService.issueAccessToken(5L, "미러러");
 
-        assertThatThrownBy(() -> authService.refresh(accessToken)).isInstanceOf(InvalidTokenException.class);
+        assertThatThrownBy(() -> authService.refresh(accessToken)).isInstanceOf(AuthException.class).hasFieldOrPropertyWithValue("errorCode", AuthErrorCode.INVALID_TOKEN);
         verify(refreshTokenRepository, never()).findByTokenHash(any());
     }
 }

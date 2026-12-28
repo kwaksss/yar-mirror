@@ -7,7 +7,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yarmirror.backend.auth.config.OAuthProperties;
 import com.yarmirror.backend.auth.dto.OAuthLoginCommand;
-import com.yarmirror.backend.auth.exception.OAuthAuthenticationException;
+import com.yarmirror.backend.auth.exception.AuthErrorCode;
+import com.yarmirror.backend.auth.exception.AuthException;
 import com.yarmirror.backend.user.enums.AuthProvider;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -91,10 +92,10 @@ class OAuthProviderAdapterTest {
     }
 
     @Test
-    @DisplayName("카카오: 응답에 id가 없으면 OAuthAuthenticationException을 던진다")
+    @DisplayName("카카오: 응답에 id가 없으면 AuthException(OAUTH_FAILED)을 던진다")
     void kakaoRejectsResponseWithoutId() {
         assertThatThrownBy(() -> kakao.parseUserInfo(json("{\"kakao_account\": {}}")))
-                .isInstanceOf(OAuthAuthenticationException.class);
+                .isInstanceOf(AuthException.class).hasFieldOrPropertyWithValue("errorCode", AuthErrorCode.OAUTH_FAILED);
     }
 
     @Test
@@ -129,10 +130,10 @@ class OAuthProviderAdapterTest {
     }
 
     @Test
-    @DisplayName("구글: 응답에 sub가 없으면 OAuthAuthenticationException을 던진다")
+    @DisplayName("구글: 응답에 sub가 없으면 AuthException(OAUTH_FAILED)을 던진다")
     void googleRejectsResponseWithoutSub() {
         assertThatThrownBy(() -> google.parseUserInfo(json("{\"name\": \"nobody\"}")))
-                .isInstanceOf(OAuthAuthenticationException.class);
+                .isInstanceOf(AuthException.class).hasFieldOrPropertyWithValue("errorCode", AuthErrorCode.OAUTH_FAILED);
     }
 
     @Test
@@ -151,7 +152,7 @@ class OAuthProviderAdapterTest {
     @DisplayName("authorizationCode와 accessToken이 둘 다 없으면 네트워크 호출 전에 예외를 던진다")
     void loginCommandWithoutCredentialsFailsBeforeAnyNetworkCall() {
         assertThatThrownBy(() -> kakao.fetchUserInfo(new OAuthLoginCommand(null, null, null, null)))
-                .isInstanceOf(OAuthAuthenticationException.class)
-                .hasMessageContaining("accessToken or authorizationCode");
+                .isInstanceOf(AuthException.class).hasFieldOrPropertyWithValue("errorCode", AuthErrorCode.OAUTH_FAILED)
+                .extracting("details.reason").asString().contains("accessToken or authorizationCode");
     }
 }

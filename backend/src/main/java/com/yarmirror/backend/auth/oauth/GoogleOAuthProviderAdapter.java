@@ -2,8 +2,10 @@ package com.yarmirror.backend.auth.oauth;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.yarmirror.backend.auth.config.OAuthProperties;
-import com.yarmirror.backend.auth.exception.OAuthAuthenticationException;
+import com.yarmirror.backend.auth.exception.AuthErrorCode;
+import com.yarmirror.backend.auth.exception.AuthException;
 import com.yarmirror.backend.user.enums.AuthProvider;
+import java.util.Map;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 /** Google OAuth에서 받은 사용자 정보를 우리 서비스 공통 사용자 정보 형태로 변환하는 Adapter*/
@@ -25,7 +27,7 @@ public class GoogleOAuthProviderAdapter extends AbstractOAuthProviderAdapter {
     protected OAuthUserInfo parseUserInfo(JsonNode body) {
         // sub: Google OAuth에서 Google 사용자를 식별하는 고유 식별자.
         if (!body.hasNonNull("sub")) {
-            throw new OAuthAuthenticationException("google 사용자 정보에 sub이 없습니다.");
+            throw new AuthException(AuthErrorCode.OAUTH_FAILED, Map.of("reason", "google 사용자 정보에 sub이 없습니다."));
         }
         return new OAuthUserInfo(AuthProvider.GOOGLE, body.get("sub").asText(), extractNickname(body));
     }

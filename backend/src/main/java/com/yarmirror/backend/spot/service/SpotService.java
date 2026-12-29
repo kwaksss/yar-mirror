@@ -1,7 +1,5 @@
 package com.yarmirror.backend.spot.service;
 
-import com.yarmirror.backend.common.error.ForbiddenException;
-import com.yarmirror.backend.common.error.NotFoundException;
 import com.yarmirror.backend.spot.config.SpotProperties;
 import com.yarmirror.backend.spot.dto.CreateSpotRequest;
 import com.yarmirror.backend.spot.dto.CreateSpotResponse;
@@ -9,7 +7,8 @@ import com.yarmirror.backend.spot.dto.SpotDetailResponse;
 import com.yarmirror.backend.spot.dto.SpotSummaryResponse;
 import com.yarmirror.backend.spot.entity.Spot;
 import com.yarmirror.backend.spot.enums.PhotoUploadStatus;
-import com.yarmirror.backend.spot.exception.UploadNotFoundException;
+import com.yarmirror.backend.spot.exception.SpotErrorCode;
+import com.yarmirror.backend.spot.exception.SpotException;
 import com.yarmirror.backend.spot.repository.SpotRepository;
 import com.yarmirror.backend.spot.repository.SpotWithDistanceProjection;
 import com.yarmirror.backend.spot.util.GeoDistance;
@@ -91,13 +90,13 @@ public class SpotService {
     public SpotDetailResponse confirmUpload(Long uploaderId, Long spotId) {
         Spot spot = requireSpot(spotId);
         if (!spot.getUploaderId().equals(uploaderId)) {
-            throw new ForbiddenException("only the uploader can confirm this spot's photo upload");
+            throw new SpotException(SpotErrorCode.SPOT_UPLOAD_FORBIDDEN, Map.of("spotId", spotId, "userId", uploaderId));
         }
         if (spot.isConfirmed()) {
             return SpotDetailResponse.of(spot, null);
         }
         if (!objectStorage.objectExistsAtUrl(spot.getPhotoUrl())) {
-            throw new UploadNotFoundException("photo has not been uploaded for spot " + spotId);
+            throw new SpotException(SpotErrorCode.SPOT_UPLOAD_NOT_FOUND, Map.of("spotId", spotId));
         }
         spot.confirmPhotoUpload();
         spotRepository.save(spot);
@@ -105,7 +104,7 @@ public class SpotService {
     }
 
     private Spot requireSpot(Long spotId) {
-        return spotRepository.findById(spotId).orElseThrow(() -> new NotFoundException("spot not found: " + spotId));
+        return spotRepository.findById(spotId).orElseThrow(() -> new SpotException(SpotErrorCode.SPOT_NOT_FOUND, Map.of("spotId", spotId)));
     }
 
     private double resolveRadius(Double requested) {

@@ -1,11 +1,16 @@
 package com.yarmirror.backend.spot.controller;
 
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -17,10 +22,13 @@ import com.yarmirror.backend.spot.dto.CreateSpotResponse;
 import com.yarmirror.backend.spot.dto.SpotDetailResponse;
 import com.yarmirror.backend.spot.dto.SpotSummaryResponse;
 import com.yarmirror.backend.spot.enums.PhotoUploadStatus;
-import com.yarmirror.backend.spot.exception.UploadNotFoundException;
+import com.yarmirror.backend.spot.exception.SpotErrorCode;
+import com.yarmirror.backend.spot.exception.SpotException;
 import com.yarmirror.backend.spot.service.SpotService;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -185,7 +193,7 @@ class SpotControllerContractTest {
                         null,
                         7L,
                         CREATED_AT));
-        when(spotService.confirmUpload(7L, 56L)).thenThrow(new UploadNotFoundException("photo has not been uploaded"));
+        when(spotService.confirmUpload(7L, 56L)).thenThrow(new SpotException(SpotErrorCode.SPOT_UPLOAD_NOT_FOUND, Map.of()));
 
         mockMvc.perform(post("/spots/55/confirm-upload").with(uploader()))
                 .andExpect(status().isOk())
@@ -193,6 +201,41 @@ class SpotControllerContractTest {
 
         mockMvc.perform(post("/spots/56/confirm-upload").with(uploader()))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("UPLOAD_NOT_FOUND"));
+                .andExpect(jsonPath("$.code").value("spot03"));
+    }
+
+    @Test
+    @DisplayName("처리되지 않은 예외는 500과 INTERNAL_ERROR로 응답하고 예외 메시지를 노출하지 않는다")
+    void unexpectedExceptionBecomesInternalErrorWithoutLeakingItsMessage() throws Exception {
+        // given
+        when(spotService.getDetail(eq(55L), any(), any())).thenThrow(new IllegalStateException("secret-internal-detail"));
+
+        // when, then
+        mockMvc.perform(get("/spots/55").with(uploader()))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"))
+                .andExpect(content().string(not(containsString("secret-internal-detail"))));
+    }
+
+    @Test
+    @DisplayName("필수 파라미터 누락은 400, 없는 URL은 404, 잘못된 메서드는 405와 code, 스프링의 설명을 준다")
+    void frameworkErrorsKeepTheirStatusAndCarryACode() throws Exception {
+        // when, then: lat 누락
+        mockMvc.perform(get("/spots").with(uploader()).param("lng", "126.9779"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"))
+                .andExpect(jsonPath("$.message").value("Required parameter 'lat' is not present."));
+
+        // when, then: 없는 URL
+        mockMvc.perform(get("/no-such-path").with(uploader()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+
+        // when, then: 지원하지 않는 메서드
+        mockMvc.perform(delete("/spots").with(uploader()))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(jsonPath("$.code").value("METHOD_NOT_ALLOWED"))
+                .andExpect(jsonPath("$.message").value("Method 'DELETE' is not supported."))
+                .andExpect(header().exists("Allow"));
     }
 }

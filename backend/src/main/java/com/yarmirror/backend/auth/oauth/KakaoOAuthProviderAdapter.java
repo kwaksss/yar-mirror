@@ -2,8 +2,10 @@ package com.yarmirror.backend.auth.oauth;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.yarmirror.backend.auth.config.OAuthProperties;
-import com.yarmirror.backend.auth.exception.OAuthAuthenticationException;
+import com.yarmirror.backend.auth.exception.AuthErrorCode;
+import com.yarmirror.backend.auth.exception.AuthException;
 import com.yarmirror.backend.user.enums.AuthProvider;
+import java.util.Map;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
@@ -22,7 +24,7 @@ public class KakaoOAuthProviderAdapter extends AbstractOAuthProviderAdapter {
     @Override
     protected OAuthUserInfo parseUserInfo(JsonNode body) {
         if (!body.hasNonNull("id")) {
-            throw new OAuthAuthenticationException("kakao user info has no id");
+            throw new AuthException(AuthErrorCode.OAUTH_FAILED, Map.of("reason", "kakao user info has no id"));
         }
         String providerId = body.get("id").asText();
         return new OAuthUserInfo(AuthProvider.KAKAO, providerId, extractNickname(body));

@@ -59,7 +59,7 @@ Spring Boot REST API 서버(`backend/`)와 React Native(Expo) 클라이언트(`m
 │   ├── ISSUE_TEMPLATE/                  # 기능, 버그 이슈 템플릿
 │   └── pull_request_template.md
 ├── deploy/                              # 운영 서버용 Compose, Caddyfile, 배포/백업 스크립트
-├── docs/                                # PRD, PLAN, WORKFLOW, DEPLOY, 이슈별 핸드오프(handoff/)
+├── docs/                                # PRD, PLAN, WORKFLOW, DEPLOY
 ├── backend/
 │   ├── build.gradle                     # 의존성 및 빌드 설정
 │   ├── Dockerfile                       # 운영 이미지 빌드
@@ -211,7 +211,7 @@ GitHub Actions workflow는 `.github/workflows/`에 있습니다.
 
 ## 수정 시 참고
 
-- **브랜치와 PR:** 기본 브랜치는 `dev`입니다. 이슈마다 `issue/<번호>-<slug>` 브랜치를 만들고 `dev`로 PR을 올립니다.
+- **브랜치와 PR:** 기본 브랜치는 `dev`입니다. 이슈마다 `<작업>-<번호>-<slug>` 브랜치(예: `feature-22-spot-photo-frame`)를 만들고 `dev`로 PR을 올립니다.
   배포는 `dev → main` PR로 합니다. 상세는 [WORKFLOW](docs/WORKFLOW.md)를 따릅니다.
 - **응답 JSON은 계약입니다:** 모바일 클라이언트가 응답 형태를 그대로 사용합니다.
   Controller 응답 DTO를 바꿀 때는 `*ContractTest`와 `mobile/src/api/`를 함께 확인합니다.

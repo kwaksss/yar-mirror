@@ -9,8 +9,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.yarmirror.backend.common.error.ForbiddenException;
-import com.yarmirror.backend.common.error.NotFoundException;
 import com.yarmirror.backend.spot.config.SpotProperties;
 import com.yarmirror.backend.spot.dto.CreateSpotRequest;
 import com.yarmirror.backend.spot.dto.CreateSpotResponse;
@@ -18,7 +16,8 @@ import com.yarmirror.backend.spot.dto.SpotDetailResponse;
 import com.yarmirror.backend.spot.dto.SpotSummaryResponse;
 import com.yarmirror.backend.spot.entity.Spot;
 import com.yarmirror.backend.spot.enums.PhotoUploadStatus;
-import com.yarmirror.backend.spot.exception.UploadNotFoundException;
+import com.yarmirror.backend.spot.exception.SpotErrorCode;
+import com.yarmirror.backend.spot.exception.SpotException;
 import com.yarmirror.backend.spot.repository.SpotRepository;
 import com.yarmirror.backend.spot.repository.SpotWithDistanceProjection;
 import com.yarmirror.backend.storage.ObjectStoragePort;
@@ -129,7 +128,7 @@ class SpotServiceTest {
         when(objectStorage.objectExistsAtUrl(spot.getPhotoUrl())).thenReturn(false);
 
         assertThatThrownBy(() -> spotService.confirmUpload(UPLOADER_ID, 55L))
-                .isInstanceOf(UploadNotFoundException.class);
+                .isInstanceOf(SpotException.class).hasFieldOrPropertyWithValue("errorCode", SpotErrorCode.SPOT_UPLOAD_NOT_FOUND);
 
         assertThat(spot.getPhotoUploadStatus()).isEqualTo(PhotoUploadStatus.PENDING);
         verify(spotRepository, never()).save(any(Spot.class));
@@ -152,7 +151,7 @@ class SpotServiceTest {
         Spot spot = spotWithId(55L, UPLOADER_ID, PhotoUploadStatus.PENDING);
         when(spotRepository.findById(55L)).thenReturn(Optional.of(spot));
 
-        assertThatThrownBy(() -> spotService.confirmUpload(999L, 55L)).isInstanceOf(ForbiddenException.class);
+        assertThatThrownBy(() -> spotService.confirmUpload(999L, 55L)).isInstanceOf(SpotException.class).hasFieldOrPropertyWithValue("errorCode", SpotErrorCode.SPOT_UPLOAD_FORBIDDEN);
 
         assertThat(spot.getPhotoUploadStatus()).isEqualTo(PhotoUploadStatus.PENDING);
         verify(objectStorage, never()).objectExistsAtUrl(anyString());
@@ -162,7 +161,7 @@ class SpotServiceTest {
     void confirmUploadFailsForUnknownSpot() {
         when(spotRepository.findById(404L)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> spotService.confirmUpload(UPLOADER_ID, 404L)).isInstanceOf(NotFoundException.class);
+        assertThatThrownBy(() -> spotService.confirmUpload(UPLOADER_ID, 404L)).isInstanceOf(SpotException.class).hasFieldOrPropertyWithValue("errorCode", SpotErrorCode.SPOT_NOT_FOUND);
     }
 
     @Test

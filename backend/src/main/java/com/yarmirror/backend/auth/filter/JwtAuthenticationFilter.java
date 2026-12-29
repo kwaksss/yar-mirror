@@ -1,7 +1,7 @@
 package com.yarmirror.backend.auth.filter;
 
 import com.yarmirror.backend.auth.enums.TokenType;
-import com.yarmirror.backend.auth.exception.InvalidTokenException;
+import com.yarmirror.backend.auth.exception.AuthException;
 import com.yarmirror.backend.auth.service.JwtService;
 import io.jsonwebtoken.Claims;
 import jakarta.servlet.FilterChain;
@@ -43,7 +43,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 var authentication = new UsernamePasswordAuthenticationToken(principal, null, List.of());
                 authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
                 SecurityContextHolder.getContext().setAuthentication(authentication);
-            } catch (InvalidTokenException | NumberFormatException e) {
+            } catch (AuthException | NumberFormatException e) {
                 SecurityContextHolder.clearContext();
             }
         }

@@ -14,9 +14,10 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import com.yarmirror.backend.route.config.TmapProperties;
-import com.yarmirror.backend.route.dto.WalkingRouteResponse.Coordinate;
 import com.yarmirror.backend.route.dto.WalkingRouteResponse;
-import com.yarmirror.backend.route.exception.RouteProviderException;
+import com.yarmirror.backend.route.dto.WalkingRouteResponse.Coordinate;
+import com.yarmirror.backend.route.exception.RouteErrorCode;
+import com.yarmirror.backend.route.exception.RouteException;
 import java.net.SocketTimeoutException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -75,17 +76,17 @@ class TmapWalkingRouteClientTest {
     }
 
     @Test
-    void errorStatusFromTmapBecomesRouteProviderException() {
+    void errorStatusFromTmapBecomesRouteException() {
         // given
         server.expect(requestTo(URL)).andRespond(withServerError());
 
         // when, then
         assertThatThrownBy(() -> client("test-key").fetch(37.5661, 126.9779, 37.5705, 126.9773))
-                .isInstanceOf(RouteProviderException.class);
+                .isInstanceOf(RouteException.class).hasFieldOrPropertyWithValue("errorCode", RouteErrorCode.ROUTE_PROVIDER_FAILED);
     }
 
     @Test
-    void clientErrorFromTmapBecomesRouteProviderException() {
+    void clientErrorFromTmapBecomesRouteException() {
         // given: 키가 틀리거나 좌표가 범위 밖이면 TMAP 은 4xx 를 준다
         server.expect(requestTo(URL))
                 .andRespond(withStatus(HttpStatus.BAD_REQUEST)
@@ -94,28 +95,28 @@ class TmapWalkingRouteClientTest {
 
         // when, then
         assertThatThrownBy(() -> client("test-key").fetch(37.5661, 126.9779, 37.5705, 126.9773))
-                .isInstanceOf(RouteProviderException.class);
+                .isInstanceOf(RouteException.class).hasFieldOrPropertyWithValue("errorCode", RouteErrorCode.ROUTE_PROVIDER_FAILED);
     }
 
     @Test
-    void timeoutBecomesRouteProviderException() {
+    void timeoutBecomesRouteException() {
         // given
         server.expect(requestTo(URL)).andRespond(withException(new SocketTimeoutException("Read timed out")));
 
         // when, then
         assertThatThrownBy(() -> client("test-key").fetch(37.5661, 126.9779, 37.5705, 126.9773))
-                .isInstanceOf(RouteProviderException.class);
+                .isInstanceOf(RouteException.class).hasFieldOrPropertyWithValue("errorCode", RouteErrorCode.ROUTE_PROVIDER_FAILED);
     }
 
     @Test
-    void responseWithoutRouteBecomesRouteProviderException() {
+    void responseWithoutRouteBecomesRouteException() {
         // given
         server.expect(requestTo(URL))
                 .andRespond(withSuccess("{\"type\":\"FeatureCollection\",\"features\":[]}", MediaType.APPLICATION_JSON));
 
         // when, then
         assertThatThrownBy(() -> client("test-key").fetch(37.5661, 126.9779, 37.5705, 126.9773))
-                .isInstanceOf(RouteProviderException.class);
+                .isInstanceOf(RouteException.class).hasFieldOrPropertyWithValue("errorCode", RouteErrorCode.ROUTE_PROVIDER_FAILED);
     }
 
     @Test
@@ -125,8 +126,8 @@ class TmapWalkingRouteClientTest {
 
         // when, then
         assertThatThrownBy(() -> client("").fetch(37.5661, 126.9779, 37.5705, 126.9773))
-                .isInstanceOf(RouteProviderException.class)
-                .hasMessageContaining("app key");
+                .isInstanceOf(RouteException.class).hasFieldOrPropertyWithValue("errorCode", RouteErrorCode.ROUTE_PROVIDER_FAILED)
+                .extracting("details.reason").asString().contains("app key");
         server.verify();
     }
 }

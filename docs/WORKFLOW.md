@@ -49,7 +49,18 @@
 - `issue-<번호>.md`: 시작 때 범위, 종료 때 바꾼 것·결정·다음 확인·새 이슈 후보
 - 양식은 `.claude/skills/session-start/SKILL.md` 와 `session-end/SKILL.md` 에 있다.
 
-## 5. 준비 (한 번만)
+## 5. ADR
+
+설계 결정은 `docs/adr/<주제>.md` 에 남긴다. 규칙은 `.claude/rules/adr.md` 다.
+
+1. 관제 세션이 이슈 본문의 "ADR" 칸을 `필요` 또는 `불필요` 로 정한다.
+   - `needs-human-review` 이슈와 대안을 2개 이상 비교할 이슈는 `필요` 다.
+2. 개발 세션은 구현 전에 `adr` 스킬로 `제안` 상태 ADR 을 쓴다.
+3. `/session-end` 는 `필요` 이슈에 ADR 이 없으면 PR 전에 멈춘다.
+4. PR 을 올릴 때 ADR 상태를 `채택` 으로 바꾸고 기능 변경과 같은 PR 에 넣는다.
+5. `adr-check.cjs` hook 이 ADR 을 쓸 때마다 양식을 검사한다.
+
+## 6. 준비 (한 번만)
 
 1. gh 토큰에 project 스코프를 더한다: `! gh auth refresh -s project`
 2. GitHub 에서 사용자 프로젝트를 만든다.

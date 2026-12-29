@@ -2,7 +2,7 @@
 name: 기능
 about: 새 기능, 개선
 title: "feat: "
-labels: enhancement
+labels: feature
 projects: ["kwaksss/3"]
 ---
 
@@ -12,6 +12,10 @@ projects: ["kwaksss/3"]
 
 ## 출처
 <!-- 회의 날짜, Notion 링크 등 -->
+- 
+
+## 배경
+<!-- 왜 필요한지, 지금은 어떻게 동작하는지 적어주세요. -->
 - 
 
 ## 범위
@@ -24,6 +28,10 @@ projects: ["kwaksss/3"]
 <!-- 맞다, 아니다로 판단할 수 있게 적어주세요. -->
 - [ ] 
 - [ ] 
+
+## ADR
+<!-- 필요 | 불필요. 구조 변경(needs-human-review)이나 대안을 2개 이상 비교하면 필요. 기준: .claude/rules/adr.md -->
+- 불필요
 
 ## 선행 이슈
 - 없음

@@ -37,23 +37,10 @@ description: 관제 세션(plan) 또는 개발 세션(dev)을 시작한다. 맡�
 - 시스템 구조에 영향이 있는 이슈에는 `needs-human-review` 라벨을 붙인다.
   - 예: DB 스키마, API 계약, 인증, `deploy/`, CI, 의존성 추가
 
-이슈 본문 양식:
+이슈 본문은 `issue-card` skill의 양식으로 쓴다.
 
-```markdown
-## 목표
-<한두 문장>
-
-## 범위
-- <할 일>
-
-## 범위 밖
-- <하지 않을 일>
-
-## 완료 조건
-- [ ] <확인 방법>
-
-계획: docs/handoff/plan-<주제>.md
-```
+ADR 칸은 `.claude/rules/adr.md`의 "언제 쓰는가" 기준으로 채운다.
+`needs-human-review` 라벨을 붙인 이슈는 `필요`다.
 
 plan 핸드오프 양식:
 
@@ -88,7 +75,10 @@ plan 핸드오프 양식:
 4. `bash .claude/scripts/board.sh move <번호> "In progress"` 로 옮긴다.
 5. 이슈가 닿는 쪽의 규칙을 읽는다: `backend/CLAUDE.md`, `mobile/CLAUDE.md`, `docs/CLAUDE.md`.
 6. `docs/handoff/issue-<번호>.md` 를 만든다. 이미 있으면 읽고 이어서 쓴다.
-7. 개발자에게 범위, 범위 밖, 완료 조건을 3~5줄로 보고하고 작업을 시작한다.
+7. 이슈의 "ADR" 칸을 본다.
+   - `필요`면 범위에 ADR 작성을 넣는다. 구현 전에 `adr` 스킬로 `제안` 상태 ADR 을 쓴다.
+   - 칸이 없는 이슈인데 `needs-human-review` 라벨이 있으면 `필요`로 본다.
+8. 개발자에게 범위, 범위 밖, 완료 조건, ADR 필요 여부를 3~5줄로 보고하고 작업을 시작한다.
 
 issue 핸드오프 양식:
 
@@ -100,6 +90,7 @@ issue 핸드오프 양식:
 - 범위: <이번 세션이 할 일>
 - 범위 밖: <하지 않을 일>
 - 지킬 규칙: <읽은 CLAUDE.md 와 핵심 한두 개>
+- ADR: <docs/adr/<주제>.md | 불필요>
 
 ## 종료
 (session-end 가 채운다)

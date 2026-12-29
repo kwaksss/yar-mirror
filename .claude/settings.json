@@ -12,6 +12,25 @@
           }
         ]
       }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/adr-check.cjs\"",
+            "timeout": 10,
+            "statusMessage": "ADR 양식 검사 중..."
+          },
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/doc-line-ref-check.cjs\"",
+            "timeout": 10,
+            "statusMessage": "문서 줄 번호 검사 중..."
+          }
+        ]
+      }
     ]
   },
   "enabledPlugins": {

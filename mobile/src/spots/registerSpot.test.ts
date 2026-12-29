@@ -27,8 +27,10 @@ const confirmedDetail: SpotDetail = {
   latitude: 37.5445,
   longitude: 127.0557,
   distanceMeters: null,
+  likeCount: 0,
   uploaderId: 7,
   createdAt: '2026-01-01T00:00:00Z',
+  likedByMe: false,
 };
 
 const input = {
@@ -100,6 +102,7 @@ describe('registerSpot', () => {
       latitude: 37.5445,
       longitude: 127.0557,
       distanceMeters: null,
+      likeCount: 0,
     });
     expect(deps.replaceSpot).toHaveBeenCalledWith(42, confirmedDetail);
     expect(deps.removeSpot).not.toHaveBeenCalled();

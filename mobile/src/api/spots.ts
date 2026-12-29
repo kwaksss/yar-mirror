@@ -5,6 +5,7 @@ import type {
   CreateSpotResponse,
   Spot,
   SpotDetail,
+  SpotLikeResponse,
 } from '../types/spot';
 
 export type NearbySpotsQuery = {
@@ -55,6 +56,16 @@ export async function uploadPhoto(
     data: blob,
     headers: { 'Content-Type': contentType },
   });
+}
+
+/** 좋아요를 누른다. 이미 누른 상태여도 200 과 현재 값을 돌려준다. */
+export function likeSpot(spotId: number): Promise<SpotLikeResponse> {
+  return apiClient.post<SpotLikeResponse>(`/spots/${spotId}/likes`).then((res) => res.data);
+}
+
+/** 좋아요를 취소한다. 누르지 않은 상태여도 200 과 현재 값을 돌려준다. */
+export function unlikeSpot(spotId: number): Promise<SpotLikeResponse> {
+  return apiClient.delete<SpotLikeResponse>(`/spots/${spotId}/likes`).then((res) => res.data);
 }
 
 export function confirmUpload(spotId: number): Promise<SpotDetail> {

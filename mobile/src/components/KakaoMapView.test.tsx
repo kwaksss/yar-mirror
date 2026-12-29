@@ -43,6 +43,7 @@ const spots: Spot[] = [
     latitude: 37.5445,
     longitude: 127.0557,
     distanceMeters: 320,
+    likeCount: 0,
   },
 ];
 

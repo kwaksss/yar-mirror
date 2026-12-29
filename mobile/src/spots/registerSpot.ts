@@ -57,6 +57,7 @@ export async function registerSpot(
       latitude: payload.latitude,
       longitude: payload.longitude,
       distanceMeters: null,
+      likeCount: 0,
     });
 
     await deps.uploadPhoto(

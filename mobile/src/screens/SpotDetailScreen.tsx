@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { fetchSpotDetail } from '../api/spots';
+import { fetchSpotDetail, likeSpot, unlikeSpot } from '../api/spots';
 import { KakaoMapView } from '../components/KakaoMapView';
 import { SpotPhoto } from '../components/SpotPhoto';
 import { PinDot } from '../components/ui/Icons';
@@ -74,6 +74,28 @@ export function SpotDetailScreen({ navigation, route }: RootScreenProps<'SpotDet
     [lookupLat, lookupLng],
   );
 
+  // 좋아요: 화면을 먼저 바꾸고(낙관적 갱신) 응답 값으로 맞춘다. 실패하면 누르기 전 값으로 되돌린다.
+  const [liking, setLiking] = useState(false);
+  const [likeError, setLikeError] = useState<string | null>(null);
+
+  const toggleLike = async () => {
+    if (!spot || liking) return;
+    const before = { likeCount: spot.likeCount, likedByMe: spot.likedByMe };
+    const nextLiked = !before.likedByMe;
+    setLiking(true);
+    setLikeError(null);
+    setSpot({ ...spot, likedByMe: nextLiked, likeCount: before.likeCount + (nextLiked ? 1 : -1) });
+    try {
+      const result = nextLiked ? await likeSpot(spot.id) : await unlikeSpot(spot.id);
+      setSpot((s) => (s ? { ...s, likeCount: result.likeCount, likedByMe: result.likedByMe } : s));
+    } catch {
+      setSpot((s) => (s ? { ...s, ...before } : s));
+      setLikeError('좋아요를 반영하지 못했어요. 잠시 후 다시 눌러 주세요.');
+    } finally {
+      setLiking(false);
+    }
+  };
+
   const backButton = (
     <FloatingBackButton
       navigation={navigation}
@@ -119,7 +141,32 @@ export function SpotDetailScreen({ navigation, route }: RootScreenProps<'SpotDet
           <SpotPhoto uri={spot.photoUrl} />
 
           <View style={styles.sheet}>
-            <Text style={type.display}>{spot.name}</Text>
+            <View style={styles.titleRow}>
+              <Text style={[type.display, styles.title]}>{spot.name}</Text>
+              <Pressable
+                testID="spot-like-button"
+                accessibilityRole="button"
+                accessibilityLabel={spot.likedByMe ? '좋아요 취소' : '좋아요'}
+                accessibilityState={{ selected: spot.likedByMe, disabled: liking }}
+                disabled={liking}
+                onPress={toggleLike}
+                style={({ pressed }) => [
+                  styles.likeButton,
+                  spot.likedByMe && styles.likeButtonOn,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={styles.likeHeart}>{spot.likedByMe ? '♥' : '♡'}</Text>
+                <Text testID="spot-like-count" style={styles.likeCount}>
+                  {spot.likeCount}
+                </Text>
+              </Pressable>
+            </View>
+            {likeError ? (
+              <Text testID="spot-like-error" style={[type.caption, styles.likeError]}>
+                {likeError}
+              </Text>
+            ) : null}
 
             <View style={styles.addressRow}>
               <PinDot />
@@ -190,6 +237,22 @@ const styles = StyleSheet.create({
     paddingTop: space.xxl,
     gap: space.md,
   },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  title: { flex: 1 },
+  // 이름 오른쪽의 알약 모양 좋아요 버튼. 누른 상태는 연한 빨간 바탕으로 구분한다.
+  likeButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.xs,
+    borderRadius: radius.pill,
+    paddingHorizontal: space.md,
+    paddingVertical: 6,
+    backgroundColor: colors.surface,
+  },
+  likeButtonOn: { backgroundColor: '#FDECEC' },
+  likeHeart: { fontSize: 16, lineHeight: 20, color: colors.danger },
+  likeCount: { ...type.label, color: colors.danger },
+  likeError: { color: colors.danger },
   addressRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   address: { flex: 1 },
   distanceChip: {

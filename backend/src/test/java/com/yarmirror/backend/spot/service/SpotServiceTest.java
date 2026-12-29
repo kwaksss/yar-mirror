@@ -19,6 +19,7 @@ import com.yarmirror.backend.spot.dto.SpotSummaryResponse;
 import com.yarmirror.backend.spot.entity.Spot;
 import com.yarmirror.backend.spot.enums.PhotoUploadStatus;
 import com.yarmirror.backend.spot.exception.UploadNotFoundException;
+import com.yarmirror.backend.spot.repository.SpotLikeRepository;
 import com.yarmirror.backend.spot.repository.SpotRepository;
 import com.yarmirror.backend.spot.repository.SpotWithDistanceProjection;
 import com.yarmirror.backend.storage.ObjectStoragePort;
@@ -44,13 +45,16 @@ class SpotServiceTest {
     private SpotRepository spotRepository;
 
     @Mock
+    private SpotLikeRepository spotLikeRepository;
+
+    @Mock
     private ObjectStoragePort objectStorage;
 
     private SpotService spotService;
 
     @BeforeEach
     void setUp() {
-        spotService = new SpotService(spotRepository, objectStorage, new SpotProperties(2000, 20000));
+        spotService = new SpotService(spotRepository, spotLikeRepository, objectStorage, new SpotProperties(2000, 20000));
     }
 
     private static Spot spotWithId(long id, long uploaderId, PhotoUploadStatus status) {
@@ -168,7 +172,7 @@ class SpotServiceTest {
     @Test
     void findNearbyAppliesDefaultRadiusAndMapsProjections() {
         when(spotRepository.findConfirmedWithin(37.5663, 126.9779, 2000))
-                .thenReturn(List.of(projection(1L, "시청 거울", 37.5663, 126.9779, 12.5)));
+                .thenReturn(List.of(projection(1L, "시청 거울", 37.5663, 126.9779, 12.5, 3L)));
 
         List<SpotSummaryResponse> results = spotService.findNearby(37.5663, 126.9779, null);
 
@@ -178,6 +182,36 @@ class SpotServiceTest {
         assertThat(results.get(0).description()).isEqualTo("전신 거울");
         assertThat(results.get(0).photoUploadStatus()).isEqualTo(PhotoUploadStatus.CONFIRMED);
         assertThat(results.get(0).distanceMeters()).isEqualTo(12.5);
+        assertThat(results.get(0).likeCount()).isEqualTo(3L);
+    }
+
+    @Test
+    void findNearbyTreatsMissingLikeCountAsZero() {
+        // given
+        when(spotRepository.findConfirmedWithin(37.5663, 126.9779, 2000))
+                .thenReturn(List.of(projection(1L, "시청 거울", 37.5663, 126.9779, 12.5, null)));
+
+        // when
+        List<SpotSummaryResponse> results = spotService.findNearby(37.5663, 126.9779, null);
+
+        // then
+        assertThat(results.get(0).likeCount()).isZero();
+    }
+
+    @Test
+    void getDetailCarriesLikeCountAndWhetherTheRequesterLikedIt() {
+        // given
+        Spot spot = spotWithId(55L, UPLOADER_ID, PhotoUploadStatus.CONFIRMED);
+        when(spotRepository.findById(55L)).thenReturn(Optional.of(spot));
+        when(spotLikeRepository.countBySpotId(55L)).thenReturn(4L);
+        when(spotLikeRepository.existsByUserIdAndSpotId(UPLOADER_ID, 55L)).thenReturn(true);
+
+        // when
+        SpotDetailResponse detail = spotService.getDetail(UPLOADER_ID, 55L, null, null);
+
+        // then
+        assertThat(detail.likeCount()).isEqualTo(4L);
+        assertThat(detail.likedByMe()).isTrue();
     }
 
     @Test
@@ -198,7 +232,7 @@ class SpotServiceTest {
         Spot spot = spotWithId(55L, UPLOADER_ID, PhotoUploadStatus.CONFIRMED);
         when(spotRepository.findById(55L)).thenReturn(Optional.of(spot));
 
-        SpotDetailResponse withCoords = spotService.getDetail(55L, 37.4979, 127.0276);
+        SpotDetailResponse withCoords = spotService.getDetail(UPLOADER_ID, 55L, 37.4979, 127.0276);
 
         assertThat(withCoords.distanceMeters()).isCloseTo(8815, within(100.0));
         assertThat(withCoords.address()).isEqualTo("서울시 중구");
@@ -210,11 +244,11 @@ class SpotServiceTest {
         Spot spot = spotWithId(55L, UPLOADER_ID, PhotoUploadStatus.CONFIRMED);
         when(spotRepository.findById(55L)).thenReturn(Optional.of(spot));
 
-        assertThat(spotService.getDetail(55L, null, null).distanceMeters()).isNull();
+        assertThat(spotService.getDetail(UPLOADER_ID, 55L, null, null).distanceMeters()).isNull();
     }
 
     private static SpotWithDistanceProjection projection(
-            Long id, String name, double lat, double lng, double distanceMeters) {
+            Long id, String name, double lat, double lng, double distanceMeters, Long likeCount) {
         return new SpotWithDistanceProjection() {
             @Override
             public Long getId() {
@@ -254,6 +288,11 @@ class SpotServiceTest {
             @Override
             public Double getLongitude() {
                 return lng;
+            }
+
+            @Override
+            public Long getLikeCount() {
+                return likeCount;
             }
 
             @Override

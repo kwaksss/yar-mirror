@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -217,12 +218,13 @@ class SpotControllerContractTest {
     }
 
     @Test
-    @DisplayName("필수 파라미터 누락은 400, 없는 URL은 404, 잘못된 메서드는 405와 code를 준다")
+    @DisplayName("필수 파라미터 누락은 400, 없는 URL은 404, 잘못된 메서드는 405와 code, 스프링의 설명을 준다")
     void frameworkErrorsKeepTheirStatusAndCarryACode() throws Exception {
         // when, then: lat 누락
         mockMvc.perform(get("/spots").with(uploader()).param("lng", "126.9779"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST"))
+                .andExpect(jsonPath("$.message").value("Required parameter 'lat' is not present."));
 
         // when, then: 없는 URL
         mockMvc.perform(get("/no-such-path").with(uploader()))
@@ -232,6 +234,8 @@ class SpotControllerContractTest {
         // when, then: 지원하지 않는 메서드
         mockMvc.perform(delete("/spots").with(uploader()))
                 .andExpect(status().isMethodNotAllowed())
-                .andExpect(jsonPath("$.code").value("METHOD_NOT_ALLOWED"));
+                .andExpect(jsonPath("$.code").value("METHOD_NOT_ALLOWED"))
+                .andExpect(jsonPath("$.message").value("Method 'DELETE' is not supported."))
+                .andExpect(header().exists("Allow"));
     }
 }

@@ -76,13 +76,20 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return ResponseEntity.badRequest().body(new ErrorResponse("VALIDATION_FAILED", message));
     }
 
-    /** 스프링 MVC 예외의 기본 ProblemDetail 본문을 {@link ErrorResponse}로 바꾼다. 상태와 헤더(405의 Allow 등)는 그대로 둔다. */
+    /** 5xx만 로그로 남긴다. 본문은 상위 처리기가 채운 뒤 {@link #createResponseEntity}에서 바꾼다. */
     @Override
     protected ResponseEntity<Object> handleExceptionInternal(
             Exception ex, Object body, HttpHeaders headers, HttpStatusCode statusCode, WebRequest request) {
         if (statusCode.is5xxServerError()) {
             log.error("request failed", ex);
         }
+        return super.handleExceptionInternal(ex, body, headers, statusCode, request);
+    }
+
+    /** 스프링 MVC 예외의 기본 ProblemDetail 본문을 {@link ErrorResponse}로 바꾼다. 상태와 헤더(405의 Allow 등)는 그대로 둔다. */
+    @Override
+    protected ResponseEntity<Object> createResponseEntity(
+            Object body, HttpHeaders headers, HttpStatusCode statusCode, WebRequest request) {
         HttpStatus status = HttpStatus.resolve(statusCode.value());
         String code = status != null ? status.name() : "ERROR";
         String message = body instanceof ProblemDetail problem && problem.getDetail() != null

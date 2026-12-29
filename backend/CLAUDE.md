@@ -138,7 +138,8 @@ autoconfiguration을 제외하고 부팅하고, 나머지는 `@WebMvcTest` 또�
 
 ## 예외 처리
 
-- 모든 오류 응답은 `ErrorResponse(code, message)`다.
+- `GlobalExceptionHandler`가 만든 오류 응답과 인증 실패(401) 응답은 `ErrorResponse(code, message)` 형식이다.
+  - 예외: `LocalStorageUploadController`(local 전용)는 빈 파일 400, 크기 초과 413, 없는 사진 404를 본문 없이 직접 반환한다.
 - 도메인 `code`는 `{도메인}{두 자리 순번}`이다. 예: `spot01`
 - 한번 정한 `code`는 바꾸지 않는다. 지운 번호는 다시 쓰지 않는다.
 - 도메인 예외는 `common/error/YarMirrorException`을 상속한다.

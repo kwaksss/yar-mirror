@@ -2,7 +2,8 @@
 
 백엔드의 예외 처리 구조를 설명합니다.
 
-- 모든 오류 응답은 `{code, message}` 형식 하나로 나갑니다.
+- `GlobalExceptionHandler`가 만든 오류 응답과 인증 실패(401) 응답은 `{code, message}` 형식입니다.
+- local 저장소의 일부 오류는 본문 없이 나갑니다. [본문 없는 오류 응답](#본문-없는-오류-응답-local-저장소)을 참고합니다.
 - 도메인 예외는 핸들러 하나가 처리합니다.
 - 오류를 추가해도 핸들러는 고치지 않습니다.
 
@@ -219,6 +220,19 @@ Spring Security 필터 단계에서 처리합니다.
 `/auth/refresh`에서 refresh 토큰이 틀린 경우는 다릅니다.
 서비스가 던진 `AuthException`이 핸들러로 갑니다.
 응답은 401 `auth01`입니다.
+
+### 본문 없는 오류 응답 (local 저장소)
+
+`LocalStorageUploadController`는 아래 경우에 예외를 던지지 않습니다.
+상태 코드만 직접 반환하므로 `GlobalExceptionHandler`를 거치지 않습니다.
+
+| 요청 | 상황 | 상태 | 본문 |
+| --- | --- | --- | --- |
+| `PUT /local-storage/**` | 빈 파일 업로드 | 400 | 없음 |
+| `PUT /local-storage/**` | 10MB 초과 업로드 | 413 | 없음 |
+| `GET /local-storage/**` | 없는 사진 조회 | 404 | 없음 |
+
+이 컨트롤러는 `app.storage.type=local`일 때만 등록됩니다.
 
 ## 로그
 

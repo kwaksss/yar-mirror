@@ -10,12 +10,15 @@ import com.yarmirror.backend.auth.filter.AuthenticatedUser;
 import com.yarmirror.backend.auth.filter.JwtAuthenticationFilter;
 import com.yarmirror.backend.auth.service.JwtService;
 import com.yarmirror.backend.common.config.SecurityConfig;
-import com.yarmirror.backend.common.error.NotFoundException;
-import com.yarmirror.backend.route.dto.WalkingRouteResponse.Coordinate;
 import com.yarmirror.backend.route.dto.WalkingRouteResponse;
-import com.yarmirror.backend.route.exception.RouteProviderException;
+import com.yarmirror.backend.route.dto.WalkingRouteResponse.Coordinate;
+import com.yarmirror.backend.route.exception.RouteErrorCode;
+import com.yarmirror.backend.route.exception.RouteException;
 import com.yarmirror.backend.route.service.WalkingRouteService;
+import com.yarmirror.backend.spot.exception.SpotErrorCode;
+import com.yarmirror.backend.spot.exception.SpotException;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -71,7 +74,7 @@ class RouteControllerContractTest {
     void unknownSpotIs404() throws Exception {
         // given
         when(walkingRouteService.findWalkingRoute(37.5661, 126.9779, 99L))
-                .thenThrow(new NotFoundException("spot not found: 99"));
+                .thenThrow(new SpotException(SpotErrorCode.SPOT_NOT_FOUND, Map.of()));
 
         // when, then
         mockMvc.perform(get("/routes/walking")
@@ -80,14 +83,14 @@ class RouteControllerContractTest {
                         .param("fromLng", "126.9779")
                         .param("spotId", "99"))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+                .andExpect(jsonPath("$.code").value("spot01"));
     }
 
     @Test
     void tmapFailureIs502() throws Exception {
         // given
         when(walkingRouteService.findWalkingRoute(37.5661, 126.9779, 55L))
-                .thenThrow(new RouteProviderException("tmap request failed"));
+                .thenThrow(new RouteException(RouteErrorCode.ROUTE_PROVIDER_FAILED, Map.of()));
 
         // when, then
         mockMvc.perform(get("/routes/walking")
@@ -96,7 +99,7 @@ class RouteControllerContractTest {
                         .param("fromLng", "126.9779")
                         .param("spotId", "55"))
                 .andExpect(status().isBadGateway())
-                .andExpect(jsonPath("$.code").value("ROUTE_PROVIDER_FAILED"));
+                .andExpect(jsonPath("$.code").value("route01"));
     }
 
     @Test

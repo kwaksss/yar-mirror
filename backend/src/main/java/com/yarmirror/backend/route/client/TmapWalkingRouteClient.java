@@ -4,7 +4,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.yarmirror.backend.route.config.TmapProperties;
 import com.yarmirror.backend.route.dto.WalkingRouteResponse.Coordinate;
 import com.yarmirror.backend.route.dto.WalkingRouteResponse;
-import com.yarmirror.backend.route.exception.RouteProviderException;
+import com.yarmirror.backend.route.exception.RouteErrorCode;
+import com.yarmirror.backend.route.exception.RouteException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -27,7 +28,7 @@ import org.springframework.web.client.RestClientException;
  *   <li>첫 feature 의 properties 에 {@code totalDistance}(m), {@code totalTime}(초)가 있다.</li>
  *   <li>LineString feature 들을 이으면 경로가 된다. 좌표 순서는 (경도, 위도)다.</li>
  * </ul>
- * 실패는 모두 {@link RouteProviderException} 으로 바꾼다.
+ * 실패는 모두 {@link RouteException} 으로 바꾼다.
  */
 @Component
 public class TmapWalkingRouteClient {
@@ -58,7 +59,7 @@ public class TmapWalkingRouteClient {
     /** 출발 좌표에서 도착 좌표까지의 도보 경로를 조회한다. */
     public WalkingRouteResponse fetch(double fromLat, double fromLng, double toLat, double toLng) {
         if (!StringUtils.hasText(appKey)) {
-            throw new RouteProviderException("tmap app key is not configured");
+            throw new RouteException(RouteErrorCode.ROUTE_PROVIDER_FAILED, Map.of("reason", "tmap app key is not configured"));
         }
         JsonNode body;
         try {
@@ -80,7 +81,7 @@ public class TmapWalkingRouteClient {
                     .retrieve()
                     .body(JsonNode.class);
         } catch (RestClientException e) {
-            throw new RouteProviderException("tmap request failed", e);
+            throw new RouteException(RouteErrorCode.ROUTE_PROVIDER_FAILED, Map.of("reason", "tmap request failed"), e);
         }
         return parse(body);
     }
@@ -88,11 +89,11 @@ public class TmapWalkingRouteClient {
     static WalkingRouteResponse parse(JsonNode body) {
         JsonNode features = body == null ? null : body.path("features");
         if (features == null || !features.isArray() || features.isEmpty()) {
-            throw new RouteProviderException("tmap response has no features");
+            throw new RouteException(RouteErrorCode.ROUTE_PROVIDER_FAILED, Map.of("reason", "tmap response has no features"));
         }
         JsonNode summary = features.get(0).path("properties");
         if (!summary.path("totalDistance").isNumber() || !summary.path("totalTime").isNumber()) {
-            throw new RouteProviderException("tmap response has no totalDistance/totalTime");
+            throw new RouteException(RouteErrorCode.ROUTE_PROVIDER_FAILED, Map.of("reason", "tmap response has no totalDistance/totalTime"));
         }
 
         List<Coordinate> coordinates = new ArrayList<>();
@@ -111,7 +112,7 @@ public class TmapWalkingRouteClient {
             }
         }
         if (coordinates.isEmpty()) {
-            throw new RouteProviderException("tmap response has no route line");
+            throw new RouteException(RouteErrorCode.ROUTE_PROVIDER_FAILED, Map.of("reason", "tmap response has no route line"));
         }
         return new WalkingRouteResponse(
                 summary.path("totalDistance").asInt(), summary.path("totalTime").asInt(), coordinates);

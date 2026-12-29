@@ -4,16 +4,19 @@ import com.yarmirror.backend.auth.dto.OAuthLoginCommand;
 import com.yarmirror.backend.auth.dto.TokenPair;
 import com.yarmirror.backend.auth.entity.RefreshToken;
 import com.yarmirror.backend.auth.enums.TokenType;
-import com.yarmirror.backend.auth.exception.InvalidTokenException;
+import com.yarmirror.backend.auth.exception.AuthErrorCode;
+import com.yarmirror.backend.auth.exception.AuthException;
 import com.yarmirror.backend.auth.oauth.OAuthProviderRegistry;
 import com.yarmirror.backend.auth.oauth.OAuthUserInfo;
 import com.yarmirror.backend.auth.repository.RefreshTokenRepository;
-import com.yarmirror.backend.common.error.NotFoundException;
 import com.yarmirror.backend.user.entity.User;
+import com.yarmirror.backend.user.exception.UserErrorCode;
+import com.yarmirror.backend.user.exception.UserException;
 import com.yarmirror.backend.user.enums.AuthProvider;
 import com.yarmirror.backend.user.repository.UserRepository;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -53,17 +56,17 @@ public class AuthService {
         Long userId = jwtService.extractUserId(rawRefreshToken, TokenType.REFRESH);
         RefreshToken stored = refreshTokenRepository
                 .findByTokenHash(TokenHasher.sha256Hex(rawRefreshToken))
-                .orElseThrow(() -> new InvalidTokenException("refresh token is not recognized"));
+                .orElseThrow(() -> new AuthException(AuthErrorCode.INVALID_TOKEN, Map.of("reason", "refresh token is not recognized")));
 
         Instant now = clock.instant();
         if (stored.isRevoked()) {
-            throw new InvalidTokenException("refresh token has been revoked");
+            throw new AuthException(AuthErrorCode.INVALID_TOKEN, Map.of("reason", "refresh token has been revoked"));
         }
         if (stored.isExpiredAt(now)) {
-            throw new InvalidTokenException("refresh token has expired");
+            throw new AuthException(AuthErrorCode.INVALID_TOKEN, Map.of("reason", "refresh token has expired"));
         }
         if (!stored.getUserId().equals(userId)) {
-            throw new InvalidTokenException("refresh token does not belong to its subject");
+            throw new AuthException(AuthErrorCode.INVALID_TOKEN, Map.of("reason", "refresh token does not belong to its subject"));
         }
 
         stored.revoke(now);
@@ -71,7 +74,7 @@ public class AuthService {
 
         User user = userRepository
                 .findById(userId)
-                .orElseThrow(() -> new NotFoundException("user not found: " + userId));
+                .orElseThrow(() -> new UserException(UserErrorCode.USER_NOT_FOUND, Map.of("userId", userId)));
         return issueTokens(user);
     }
 
@@ -79,7 +82,7 @@ public class AuthService {
     public User getUser(Long userId) {
         return userRepository
                 .findById(userId)
-                .orElseThrow(() -> new NotFoundException("user not found: " + userId));
+                .orElseThrow(() -> new UserException(UserErrorCode.USER_NOT_FOUND, Map.of("userId", userId)));
     }
 
     private TokenPair issueTokens(User user) {

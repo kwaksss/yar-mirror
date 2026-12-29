@@ -64,7 +64,7 @@ autoconfiguration을 제외하고 부팅하고, 나머지는 `@WebMvcTest` 또�
 - `domain/` — JPA 엔티티(`User`, `RefreshToken`, `Spot`)와 enum, `GeoPoints` 유틸.
 - `repository/` — Spring Data JPA 리포지토리 인터페이스와 프로젝션.
 - `config/` — 시큐리티 설정, `@ConfigurationProperties` 레코드, 공용 빈(`Clock`, `RestClient`).
-- `common/` — `ErrorResponse`, `GlobalExceptionHandler`, 공용 예외.
+- `common/` — `ErrorResponse`, `GlobalExceptionHandler`, `ErrorCode`, `YarMirrorException`. 도메인 예외는 `{도메인}/exception/`.
 
 컨트롤러·서비스는 기능 패키지 안에 두고, 엔티티는 `domain`, 리포지토리는 `repository`에 모은다.
 
@@ -105,7 +105,7 @@ autoconfiguration을 제외하고 부팅하고, 나머지는 `@WebMvcTest` 또�
    (`ObjectStoragePort.presignUpload`). 응답 본문은 **평평한(flat)** 구조 — 중첩된 `spot` 객체 없음.
 2. 클라이언트가 그 URL로 사진 바이트를 `PUT`.
 3. `POST /spots/{id}/confirm-upload` — 오브젝트 존재(HEAD 상당)를 확인한 뒤 `CONFIRMED`로 전환.
-   업로더 본인만 가능(`ForbiddenException`), 오브젝트 없으면 409(`UploadNotFoundException`).
+   업로더 본인만 가능(403 `SpotErrorCode.SPOT_UPLOAD_FORBIDDEN`), 오브젝트 없으면 409(`SpotErrorCode.SPOT_UPLOAD_NOT_FOUND`).
 
 저장소 구현은 `app.storage.type`(`STORAGE_TYPE`)으로 고르며, 둘 중 하나만 빈으로 등록된다.
 
@@ -135,8 +135,35 @@ autoconfiguration을 제외하고 부팅하고, 나머지는 `@WebMvcTest` 또�
   엔티티 매핑은 마이그레이션과 정확히 일치해야 하고, 스키마 변경은 새 `V__*.sql` 파일로 한다.
 - `OAuthConfigProbe`(local 전용)가 부팅 시 OAuth 자격증명 바인딩 여부를 안전하게(해시 접두어만)
   로그로 남긴다.
-- `GlobalExceptionHandler`(`@RestControllerAdvice`)가 도메인 예외를 `ErrorResponse(code, message)`
-  + HTTP 상태로 매핑한다. 새 예외를 만들면 여기에 핸들러를 추가할 것.
+
+## 예외 처리
+
+- `GlobalExceptionHandler`가 만든 오류 응답과 인증 실패(401) 응답은 `ErrorResponse(code, message)` 형식이다.
+  - 예외: `LocalStorageUploadController`(local 전용)는 빈 파일 400, 크기 초과 413, 없는 사진 404를 본문 없이 직접 반환한다.
+- 도메인 `code`는 `{도메인}{두 자리 순번}`이다. 예: `spot01`
+- 한번 정한 `code`는 바꾸지 않는다. 지운 번호는 다시 쓰지 않는다.
+- 도메인 예외는 `common/error/YarMirrorException`을 상속한다.
+- 상태, `code`, 고정 `message`는 도메인별 `ErrorCode` enum에 둔다.
+  위치는 `{도메인}/exception/XxxErrorCode`다.
+- `GlobalExceptionHandler`는 `YarMirrorException` 핸들러 하나로 처리한다.
+- 5xx는 error로, 나머지는 warn으로 기록한다.
+- 로그 형식은 `[예외 클래스] message - details: {...}`다. Moduply와 같다.
+- 디버깅용 값은 `details`로 넘긴다. `details`는 로그에만 남는다.
+
+```java
+throw new SpotException(SpotErrorCode.SPOT_NOT_FOUND, Map.of("spotId", spotId));
+```
+
+- **오류 추가**: 해당 도메인의 `XxxErrorCode`에 상수를 추가한다.
+- **도메인 추가**: `XxxErrorCode`와 `XxxException`을 만든다.
+  - `XxxErrorCode`는 `ErrorCode`를 구현한다.
+  - `XxxException`은 `YarMirrorException`을 상속한다.
+- 두 경우 모두 `GlobalExceptionHandler`를 고치지 않는다.
+- 스프링 MVC 예외는 원래 상태를 유지한다.
+  - 대상: 파라미터 누락, 타입 오류, 잘못된 JSON, 404, 405, 415
+  - `code`는 상태 이름이다. 예: `METHOD_NOT_ALLOWED`
+- 처리되지 않은 예외는 500과 `INTERNAL_ERROR`로 응답한다.
+- 내부 메시지는 응답에 넣지 않는다.
 
 # 테스트 컨벤션
 

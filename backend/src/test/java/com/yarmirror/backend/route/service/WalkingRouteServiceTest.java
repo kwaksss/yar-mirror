@@ -7,11 +7,12 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.yarmirror.backend.common.error.NotFoundException;
 import com.yarmirror.backend.route.client.TmapWalkingRouteClient;
-import com.yarmirror.backend.route.dto.WalkingRouteResponse.Coordinate;
 import com.yarmirror.backend.route.dto.WalkingRouteResponse;
+import com.yarmirror.backend.route.dto.WalkingRouteResponse.Coordinate;
 import com.yarmirror.backend.spot.entity.Spot;
+import com.yarmirror.backend.spot.exception.SpotErrorCode;
+import com.yarmirror.backend.spot.exception.SpotException;
 import com.yarmirror.backend.spot.repository.SpotRepository;
 import java.util.List;
 import java.util.Optional;
@@ -59,7 +60,7 @@ class WalkingRouteServiceTest {
 
         // when, then
         assertThatThrownBy(() -> service.findWalkingRoute(37.5661, 126.9779, 99L))
-                .isInstanceOf(NotFoundException.class);
+                .isInstanceOf(SpotException.class).hasFieldOrPropertyWithValue("errorCode", SpotErrorCode.SPOT_NOT_FOUND);
         verify(tmapClient, never()).fetch(anyDouble(), anyDouble(), anyDouble(), anyDouble());
     }
 

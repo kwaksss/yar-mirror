@@ -2,7 +2,8 @@ package com.yarmirror.backend.auth.service;
 
 import com.yarmirror.backend.auth.config.JwtProperties;
 import com.yarmirror.backend.auth.enums.TokenType;
-import com.yarmirror.backend.auth.exception.InvalidTokenException;
+import com.yarmirror.backend.auth.exception.AuthErrorCode;
+import com.yarmirror.backend.auth.exception.AuthException;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
@@ -11,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Date;
+import java.util.Map;
 import java.util.UUID;
 import javax.crypto.SecretKey;
 import org.springframework.stereotype.Service;
@@ -66,7 +68,7 @@ public class JwtService {
 
     public Claims parse(String token, TokenType expectedType) {
         if (token == null || token.isBlank()) {
-            throw new InvalidTokenException("token must not be blank");
+            throw new AuthException(AuthErrorCode.INVALID_TOKEN, Map.of("reason", "token must not be blank"));
         }
         Claims claims;
         try {
@@ -78,11 +80,11 @@ public class JwtService {
                     .parseSignedClaims(token)
                     .getPayload();
         } catch (JwtException | IllegalArgumentException e) {
-            throw new InvalidTokenException("invalid token: " + e.getMessage(), e);
+            throw new AuthException(AuthErrorCode.INVALID_TOKEN, Map.of("reason", "invalid token"), e);
         }
         String actualType = claims.get(CLAIM_TOKEN_TYPE, String.class);
         if (!expectedType.name().equals(actualType)) {
-            throw new InvalidTokenException("expected " + expectedType + " token but got " + actualType);
+            throw new AuthException(AuthErrorCode.INVALID_TOKEN, Map.of("reason", "expected " + expectedType + " token but got " + actualType));
         }
         return claims;
     }
@@ -92,7 +94,7 @@ public class JwtService {
         try {
             return Long.valueOf(claims.getSubject());
         } catch (NumberFormatException e) {
-            throw new InvalidTokenException("token subject is not a user id", e);
+            throw new AuthException(AuthErrorCode.INVALID_TOKEN, Map.of("reason", "token subject is not a user id"), e);
         }
     }
 

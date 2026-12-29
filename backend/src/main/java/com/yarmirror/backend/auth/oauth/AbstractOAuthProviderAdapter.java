@@ -3,7 +3,9 @@ package com.yarmirror.backend.auth.oauth;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.yarmirror.backend.auth.config.OAuthProperties;
 import com.yarmirror.backend.auth.dto.OAuthLoginCommand;
-import com.yarmirror.backend.auth.exception.OAuthAuthenticationException;
+import com.yarmirror.backend.auth.exception.AuthErrorCode;
+import com.yarmirror.backend.auth.exception.AuthException;
+import java.util.Map;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.util.LinkedMultiValueMap;
@@ -36,10 +38,10 @@ public abstract class AbstractOAuthProviderAdapter implements OAuthProviderAdapt
                     .retrieve()
                     .body(JsonNode.class);
         } catch (RestClientException e) {
-            throw new OAuthAuthenticationException("failed to fetch user info from " + provider(), e);
+            throw new AuthException(AuthErrorCode.OAUTH_FAILED, Map.of("reason", "failed to fetch user info from " + provider()), e);
         }
         if (body == null) {
-            throw new OAuthAuthenticationException("empty user info response from " + provider());
+            throw new AuthException(AuthErrorCode.OAUTH_FAILED, Map.of("reason", "empty user info response from " + provider()));
         }
         return parseUserInfo(body);
     }
@@ -56,7 +58,7 @@ public abstract class AbstractOAuthProviderAdapter implements OAuthProviderAdapt
 
     private String exchangeAuthorizationCode(OAuthLoginCommand command) {
         if (!command.hasAuthorizationCode()) {
-            throw new OAuthAuthenticationException("either accessToken or authorizationCode is required");
+            throw new AuthException(AuthErrorCode.OAUTH_FAILED, Map.of("reason", "either accessToken or authorizationCode is required"));
         }
         MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
         form.add("grant_type", "authorization_code");
@@ -85,10 +87,10 @@ public abstract class AbstractOAuthProviderAdapter implements OAuthProviderAdapt
                     .retrieve()
                     .body(JsonNode.class);
         } catch (RestClientException e) {
-            throw new OAuthAuthenticationException("token exchange failed for " + provider(), e);
+            throw new AuthException(AuthErrorCode.OAUTH_FAILED, Map.of("reason", "token exchange failed for " + provider()), e);
         }
         if (body == null || !body.hasNonNull("access_token")) {
-            throw new OAuthAuthenticationException("token exchange response has no access_token for " + provider());
+            throw new AuthException(AuthErrorCode.OAUTH_FAILED, Map.of("reason", "token exchange response has no access_token for " + provider()));
         }
         return body.get("access_token").asText();
     }

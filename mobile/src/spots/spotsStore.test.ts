@@ -18,6 +18,7 @@ const spot = (id: number, status: Spot['photoUploadStatus'] = 'CONFIRMED'): Spot
   longitude: 127,
   photoUploadStatus: status,
   distanceMeters: null,
+  likeCount: 0,
 });
 
 describe('spotsStore', () => {

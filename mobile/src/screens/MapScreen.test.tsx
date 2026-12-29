@@ -63,6 +63,7 @@ const spot: Spot = {
   latitude: 37.5445,
   longitude: 127.0557,
   distanceMeters: 320,
+  likeCount: 0,
 };
 
 const post = (payload: unknown) =>
@@ -284,6 +285,7 @@ describe('MapScreen my location', () => {
 describe('MapScreen walking guide', () => {
   const walkingRoute = {
     distanceMeters: 320,
+    likeCount: 0,
     durationSeconds: 290,
     coordinates: [
       { latitude: 37.55, longitude: 126.91 },

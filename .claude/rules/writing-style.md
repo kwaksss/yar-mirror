@@ -24,3 +24,4 @@ ASD-STE100(Simplified Technical English) 문체에 80% 정도 맞춰 한국어�
 - 코드 블록, 명령어, 설정값, 인용한 오류 메시지
 - 제품 배경처럼 맥락 설명이 중요한 문단 (예: `docs/PRD.md`)
 - 코드 주석 (`backend/CLAUDE.md`의 주석 규칙을 따른다)
+- `docs/adr/`의 한 문장 40자 제한 (`.claude/rules/adr.md`의 문체 절을 따른다)

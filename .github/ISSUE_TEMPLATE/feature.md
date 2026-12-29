@@ -25,5 +25,9 @@ projects: ["kwaksss/3"]
 - [ ] 
 - [ ] 
 
+## ADR
+<!-- 필요 | 불필요. 구조 변경(needs-human-review)이나 대안을 2개 이상 비교하면 필요. 기준: .claude/rules/adr.md -->
+- 불필요
+
 ## 선행 이슈
 - 없음
